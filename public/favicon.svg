@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="coris-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132B56" />
+      <stop offset="100%" stop-color="#060E1F" />
+    </linearGradient>
+    <linearGradient id="coris-gold" x1="12" y1="14" x2="52" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2D785" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9A731E" />
+    </linearGradient>
+    <linearGradient id="coris-turq" x1="18" y1="18" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#coris-bg)" />
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="14.75" stroke="url(#coris-gold)" stroke-opacity="0.45" stroke-width="1.5" />
+  <ellipse cx="32" cy="32" rx="22" ry="10.5" transform="rotate(-28 32 32)" stroke="url(#coris-gold)" stroke-width="2" stroke-opacity="0.85" />
+  <ellipse cx="32" cy="32" rx="22" ry="10.5" transform="rotate(28 32 32)" stroke="url(#coris-turq)" stroke-width="1.9" stroke-opacity="0.85" />
+  <path
+    d="M40.5 21.5C38.2 19.3 35.1 18 31.6 18C24.1 18 18 24.3 18 32C18 39.7 24.1 46 31.6 46C35.2 46 38.4 44.6 40.7 42.3"
+    stroke="#FFFFFF"
+    stroke-width="3.6"
+    stroke-linecap="round"
+  />
+  <circle cx="32" cy="32" r="5" fill="url(#coris-gold)" />
+  <circle cx="32" cy="32" r="2.2" fill="#5EEAD4" />
+  <circle cx="48.5" cy="23" r="2.4" fill="#5EEAD4" />
+  <circle cx="15.5" cy="41" r="2.4" fill="#F2D785" />
+</svg>

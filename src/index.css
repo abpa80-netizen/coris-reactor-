@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Public Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-coris-canvas: #060E1F;
+  --color-coris-navy: #0B1830;
+  --color-coris-royal: #122B56;
+  --color-coris-turquoise: #2DD4BF;
+  --color-coris-cyan: #22D3EE;
+  --color-coris-gold: #D4AF37;
+  --color-coris-gold-soft: #E6C776;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #F8FAFC;
+    background-color: #060E1F;
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.coris-ambient-bg {
+  background-color: #060E1F;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(24, 65, 138, 0.35), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 90% 20%, rgba(45, 212, 191, 0.08), transparent 65%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

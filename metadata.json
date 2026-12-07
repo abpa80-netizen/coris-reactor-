@@ -1,0 +1,6 @@
+{
+  "name": "CORIS REACTOR",
+  "description": "CORIS REACTOR — Connecter. Échanger. Développer. Plateforme numérique de mise en relation facilitant les échanges P2P entre membres autour des unités Reactor, MLC et des devises externes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

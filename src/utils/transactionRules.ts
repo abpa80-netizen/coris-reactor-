@@ -6,6 +6,12 @@ import type {
 
 export type TransactionParty = 'buyer' | 'seller';
 
+export function getAuthorizedPartyForTransaction(
+  tx: Pick<Transaction, 'currentUserSide'>
+): TransactionParty {
+  return tx.currentUserSide === 'buy' ? 'buyer' : 'seller';
+}
+
 export interface EscrowEvaluation {
   isOptionalEscrow: boolean;
   buyerConsented: boolean;
@@ -190,26 +196,29 @@ export function applyDeclarativeProof(
     return tx;
   }
 
+  const escrowPending =
+    tx.mode === 'escrow_optional' &&
+    !evaluateEscrowActivation(tx, intermediaries).isActivated;
+
+  if (escrowPending) {
+    return tx;
+  }
+
   const sanitizedProof: TransferProof = {
     ...proofInput,
     isDeclarativeOnly: true,
     verified: false,
   };
 
-  const escrowPending =
-    tx.mode === 'escrow_optional' &&
-    !evaluateEscrowActivation(tx, intermediaries).isActivated;
-
   const updatedSteps = tx.steps.map((step, idx) =>
-    !escrowPending && idx === tx.steps.length - 2 && !step.completed
+    idx === tx.steps.length - 2 && !step.completed
       ? { ...step, completed: true, timestamp: nowLabel }
       : step
   );
 
   // Une preuve déclarative ou un TXID ne confirme jamais la réception et ne passe jamais à completed.
-  const nextStatus = escrowPending
-    ? 'awaiting_escrow_requirements'
-    : tx.status === 'awaiting_counterparty_confirmation'
+  const nextStatus =
+    tx.status === 'awaiting_counterparty_confirmation'
       ? 'awaiting_counterparty_confirmation'
       : 'proof_declared';
 
@@ -233,7 +242,12 @@ export function grantPartyEscrowConsent(
   intermediaries: Intermediary[],
   nowLabel = 'À l’instant'
 ): Transaction {
-  if (tx.mode !== 'escrow_optional' || tx.status === 'completed' || tx.status === 'cancelled') {
+  if (
+    tx.mode !== 'escrow_optional' ||
+    tx.status === 'completed' ||
+    tx.status === 'cancelled' ||
+    party !== getAuthorizedPartyForTransaction(tx)
+  ) {
     return tx;
   }
 
@@ -277,7 +291,11 @@ export function confirmPartyReceipt(
   intermediaries: Intermediary[],
   nowLabel = 'À l’instant'
 ): Transaction {
-  if (tx.status === 'cancelled' || tx.status === 'completed') {
+  if (
+    tx.status === 'cancelled' ||
+    tx.status === 'completed' ||
+    party !== getAuthorizedPartyForTransaction(tx)
+  ) {
     return tx;
   }
 

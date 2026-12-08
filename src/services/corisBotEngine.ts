@@ -238,7 +238,12 @@ export function parseP2PSearchQuery(rawInput: string): ParsedP2PSearchQuery {
 
   // Check explicit conversational/educational questions first when there is no search verb
   const hasConversationalQuestionMarker =
-    /^(comment|pourquoi|qu['’]est[-\s]ce|c['’]est quoi|explique|quelle est|diff[ée]rence|r[èe]gle|s[ée]curit[ée]|prudence)/i.test(
+    /^(comment|pourquoi|qu['’]est[-\s]ce|c['’]est quoi|explique|quelle est|diff[ée]rence|r[èe]gle|s[ée]curit[ée]|prudence|qui|o[ùu]|est[-\s]ce)/i.test(
+      lower
+    );
+
+  const hasGovernanceNonCustodyTopic =
+    /\b(kyc|v[ée]rification\s+d['’]identit[ée]|litiges?|arbitrages?|m[ée]diations?|r[ée]clamations?)\b/i.test(
       lower
     );
 
@@ -251,7 +256,8 @@ export function parseP2PSearchQuery(rawInput: string): ParsedP2PSearchQuery {
 
   if (
     allMentions.length === 0 ||
-    (hasConversationalQuestionMarker && !/\b(trouve|annonces?|correspondances?)\b/i.test(lower))
+    ((hasConversationalQuestionMarker || hasGovernanceNonCustodyTopic) &&
+      !/\b(trouve|annonces?|correspondances?)\b/i.test(lower))
   ) {
     return {
       isSearchIntent: false,
@@ -674,6 +680,22 @@ function buildConversationalAnswer(rawInput: string): {
   followUpSuggestions: string[];
 } {
   const q = rawInput.toLowerCase();
+
+  // Explicit boundary check: KYC, disputes, arbitration
+  if (
+    /\b(kyc|v[ée]rification\s+d['’]identit[ée]|litiges?|arbitrages?|m[ée]diations?|r[ée]clamations?)\b/i.test(
+      q
+    )
+  ) {
+    return {
+      text:
+        'CORIS REACTOR est uniquement une plateforme numérique de mise en relation P2P entre membres :\n\n• **Pas de KYC** : CORIS REACTOR ne réalise pas de vérification d’identité (KYC) ni de validation administrative de profil.\n• **Aucun arbitrage de litige** : CORIS REACTOR n’arbitre pas les litiges entre membres et n’intervient pas comme médiateur financier.\n• **Aucune garantie d’échange** : CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds, et ne garantit pas l’exécution des transactions.\n\nLes échanges se déroulent directement entre membres, hors plateforme. Vérifiez toujours les conditions convenues et la réception effective des fonds sur votre propre compte ou portefeuille avant de confirmer votre réception.',
+      followUpSuggestions: [
+        'Règles de sécurité et prudence',
+        'P2P direct vs séquestre facultatif ?',
+      ],
+    };
+  }
 
   // Safety boundary check: requests asking BOT to hold funds, send money, guarantee, or confirm payment
   if (

@@ -28,6 +28,8 @@ import { useTranslation } from './i18n/useTranslation';
 import {
   applyDeclarativeProof,
   confirmPartyReceipt,
+  evaluateEscrowActivation,
+  getAuthorizedPartyForTransaction,
   grantPartyEscrowConsent,
   type TransactionParty,
 } from './utils/transactionRules';
@@ -259,10 +261,27 @@ export default function App() {
     txId: string,
     proof: Omit<TransferProof, 'isDeclarativeOnly' | 'verified'>
   ) => {
+    const declaredBy = proof.declaredBy.trim();
+    const connectedUserName = currentUser.fullName.trim();
+    if (!declaredBy || declaredBy !== connectedUserName) {
+      return;
+    }
+
     setTransactions((prev) =>
-      prev.map((tx) =>
-        tx.id === txId ? applyDeclarativeProof(tx, proof, intermediaries) : tx
-      )
+      prev.map((tx) => {
+        if (tx.id !== txId) return tx;
+        if (
+          tx.mode === 'escrow_optional' &&
+          !evaluateEscrowActivation(tx, intermediaries).isActivated
+        ) {
+          return tx;
+        }
+        return applyDeclarativeProof(
+          tx,
+          { ...proof, declaredBy: connectedUserName },
+          intermediaries
+        );
+      })
     );
   };
 
@@ -270,8 +289,7 @@ export default function App() {
     setTransactions((prev) =>
       prev.map((tx) => {
         if (tx.id !== txId) return tx;
-        const allowedParty: TransactionParty =
-          tx.currentUserSide === 'buy' ? 'buyer' : 'seller';
+        const allowedParty = getAuthorizedPartyForTransaction(tx);
         if (party !== allowedParty) {
           return tx;
         }
@@ -284,8 +302,7 @@ export default function App() {
     setTransactions((prev) =>
       prev.map((tx) => {
         if (tx.id !== txId) return tx;
-        const allowedParty: TransactionParty =
-          tx.currentUserSide === 'buy' ? 'buyer' : 'seller';
+        const allowedParty = getAuthorizedPartyForTransaction(tx);
         if (party !== allowedParty) {
           return tx;
         }
@@ -432,6 +449,7 @@ export default function App() {
             <TransactionsPage
               transactions={transactions}
               intermediaries={intermediaries}
+              currentUserFullName={currentUser.fullName}
               selectedTxId={selectedTxId}
               onAddProof={handleAddProof}
               onConfirmReceipt={handleConfirmReceipt}

@@ -31,6 +31,7 @@ import type {
 interface TransactionsPageProps {
   transactions: Transaction[];
   intermediaries: Intermediary[];
+  currentUserFullName?: string;
   selectedTxId?: string | null;
   onAddProof: (
     txId: string,
@@ -43,6 +44,7 @@ interface TransactionsPageProps {
 export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   transactions,
   intermediaries,
+  currentUserFullName,
   selectedTxId,
   onAddProof,
   onConfirmReceipt,
@@ -75,6 +77,12 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
   const handleOpenProofModal = () => {
     if (!activeTx) return;
+    if (
+      activeTx.mode === 'escrow_optional' &&
+      !evaluateEscrowActivation(activeTx, intermediaries).isActivated
+    ) {
+      return;
+    }
     setNetworkOrChannel(activeTx.paymentMethod);
     setAmountLabel(`${formatNumber(activeTx.counterValue)} ${activeTx.counterCurrency}`);
     setRecipientLabel(
@@ -90,8 +98,16 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     if (!activeTx || !networkOrChannel.trim() || !amountLabel.trim() || !recipientLabel.trim()) {
       return;
     }
+    if (
+      activeTx.mode === 'escrow_optional' &&
+      !evaluateEscrowActivation(activeTx, intermediaries).isActivated
+    ) {
+      setProofModalOpen(false);
+      return;
+    }
     const declaredByName =
-      activeTx.currentUserSide === 'buy' ? activeTx.buyerName : activeTx.sellerName;
+      currentUserFullName?.trim() ||
+      (activeTx.currentUserSide === 'buy' ? activeTx.buyerName : activeTx.sellerName);
     onAddProof(activeTx.id, {
       id: `prf-${Date.now()}`,
       declaredBy: declaredByName,

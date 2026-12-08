@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Send, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import type { Conversation } from '../types/coris';
 
@@ -65,9 +65,6 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-sm text-white flex items-center gap-1.5">
                     <span>{conv.peerName}</span>
-                    {conv.peerVerified && (
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-label="Vérifié" />
-                    )}
                   </span>
                   <span className="text-[11px] text-slate-400 tabular-nums">
                     {conv.lastMessageAt}
@@ -111,9 +108,6 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
               <div className="min-w-0">
                 <div className="font-display font-semibold text-white flex items-center gap-1.5 truncate">
                   <span className="truncate">{activeConv.peerName}</span>
-                  {activeConv.peerVerified && (
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                  )}
                 </div>
                 <div className="text-xs text-slate-400 truncate">
                   {activeConv.peerCountry}

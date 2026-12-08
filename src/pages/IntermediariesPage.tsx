@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ShieldCheck, ShieldAlert, MapPin, CheckCircle2, PauseCircle } from 'lucide-react';
+import {
+  ShieldCheck,
+  ShieldAlert,
+  MapPin,
+  CheckCircle2,
+  PauseCircle,
+} from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
@@ -24,7 +30,14 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       ) {
         return false;
       }
-      if (custodyOnly && !item.legalCustodyAuthorized) {
+      if (
+        custodyOnly &&
+        !(
+          item.legalCustodyAuthorized &&
+          item.legalAuthorizationVerified &&
+          Boolean(item.legalAuthReference?.trim())
+        )
+      ) {
         return false;
       }
       return true;
@@ -38,7 +51,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
           Intermédiaires et séquestre facultatif
         </h1>
         <p className="text-sm text-slate-300 mt-1">
-          Annuaire des représentants locaux et des intermédiaires autorisés pour le séquestre facultatif. CORIS REACTOR ne conserve jamais lui-même les fonds.
+          Annuaire des représentants locaux. CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds, et ne simule aucune habilitation légale.
         </p>
       </div>
 
@@ -48,20 +61,20 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
           <div className="space-y-1.5">
             <div className="font-semibold text-[#F2D785] flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Intermédiaire habilité à la conservation des fonds</span>
+              <span>Conditions obligatoires du séquestre facultatif</span>
             </div>
             <p className="text-slate-300">
-              Ne peut intervenir en séquestre facultatif que s’il dispose d’une autorisation légale dans le pays concerné, vérifiée et enregistrée par l’administration CORIS REACTOR, et avec l’accord explicite du vendeur.
+              Le séquestre facultatif nécessite le consentement explicite et distinct des deux parties (acheteur et vendeur) ainsi qu’un intermédiaire légalement habilité dans le pays concerné. Un simple profil vérifié ou une action d’administration ne constitue jamais une preuve d’habilitation légale.
             </p>
           </div>
 
           <div className="space-y-1.5">
             <div className="font-semibold text-amber-300 flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>Représentant de coordination non habilité</span>
+              <span>Représentant de coordination sans habilitation légale</span>
             </div>
             <p className="text-slate-300">
-              Facilite uniquement la mise en relation et la communication entre membres. Il ne doit jamais recevoir, détenir ou conserver les fonds d’une transaction.
+              Tant que l’habilitation légale officielle dans le pays n’est pas attestée et que les deux parties n’ont pas consenti, le séquestre reste bloqué en attente. Aucun représentant sans habilitation légale vérifiable ne peut conserver de fonds.
             </p>
           </div>
         </div>
@@ -90,7 +103,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
               onChange={(e) => setCustodyOnly(e.target.checked)}
               className="accent-[#2DD4BF]"
             />
-            <span>Habilitation légale vérifiée uniquement</span>
+            <span>Habilitation légale officielle vérifiée uniquement</span>
           </label>
         </div>
 
@@ -99,84 +112,95 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
         </span>
       </div>
 
-      {/* Directory Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.map((item) => (
-          <Card key={item.id}>
-            <div className="space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-base font-bold text-white">
-                    {item.fullName}
-                  </h2>
-                  <div className="text-xs text-slate-300 mt-0.5 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                    <span>
-                      {item.city}, {item.country}
-                    </span>
-                    {item.organization && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.organization}</span>
-                      </>
+      {filtered.length === 0 ? (
+        <Card>
+          <p className="text-xs text-slate-300 text-center py-4">
+            Aucun intermédiaire ne dispose actuellement d’une habilitation légale officielle vérifiée dans cet environnement de démonstration. Le séquestre facultatif reste en attente tant qu’un intermédiaire légalement habilité dans le pays concerné n’est pas attesté.
+          </p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.map((item) => {
+            const isLegallyAuthorized =
+              item.legalCustodyAuthorized &&
+              item.legalAuthorizationVerified &&
+              Boolean(item.legalAuthReference?.trim());
+
+            return (
+              <Card key={item.id}>
+                <div className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-base font-bold text-white">
+                        {item.fullName}
+                      </h2>
+                      <div className="text-xs text-slate-300 mt-0.5 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                        <span>
+                          {item.city}, {item.country}
+                        </span>
+                        {item.organization && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{item.organization}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {item.active ? (
+                      <StatusBadge tone="success" label="Actif" />
+                    ) : (
+                      <StatusBadge tone="neutral" label="En pause" />
                     )}
                   </div>
-                </div>
 
-                {item.active ? (
-                  <StatusBadge tone="success" label="Actif" />
-                ) : (
-                  <StatusBadge tone="neutral" label="En pause" />
-                )}
-              </div>
+                  <div className="flex flex-wrap gap-2">
+                    {isLegallyAuthorized ? (
+                      <StatusBadge
+                        tone="gold"
+                        label="Habilité légalement (justificatif officiel vérifié)"
+                      />
+                    ) : (
+                      <StatusBadge
+                        tone="warning"
+                        label="Coordination uniquement — Habilitation légale non vérifiée"
+                      />
+                    )}
+                  </div>
 
-              <div className="flex flex-wrap gap-2">
-                {item.kycVerified && (
-                  <StatusBadge tone="navy" label="KYC vérifié" />
-                )}
-                {item.legalCustodyAuthorized ? (
-                  <StatusBadge
-                    tone="gold"
-                    label="Autorisation légale de conservation vérifiée"
-                  />
-                ) : (
-                  <StatusBadge
-                    tone="warning"
-                    label="Coordination uniquement — Sans garde de fonds"
-                  />
-                )}
-              </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {item.roleScopeDescription}
+                  </p>
 
-              <p className="text-xs text-slate-300 leading-relaxed">
-                {item.roleScopeDescription}
-              </p>
-
-              {item.legalAuthReference && (
-                <div className="p-2.5 rounded-xl bg-[#060E1F] border border-[#D4AF37]/30 text-xs font-mono text-[#F2D785]">
-                  Réf. habilitation : {item.legalAuthReference}
-                </div>
-              )}
-
-              <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                <div>
-                  Pays couverts :{' '}
-                  <span className="font-medium text-white">
-                    {item.coveredCountries.join(', ')}
-                  </span>
-                </div>
-                <div className="tabular-nums flex items-center gap-1 text-slate-300">
-                  {item.active ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <PauseCircle className="w-3.5 h-3.5 text-slate-400" />
+                  {isLegallyAuthorized && item.legalAuthReference && (
+                    <div className="p-2.5 rounded-xl bg-[#060E1F] border border-[#D4AF37]/30 text-xs font-mono text-[#F2D785]">
+                      Réf. habilitation : {item.legalAuthReference}
+                    </div>
                   )}
-                  <span>{item.completedCoordinations} coordinations</span>
+
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                    <div>
+                      Pays couverts :{' '}
+                      <span className="font-medium text-white">
+                        {item.coveredCountries.join(', ')}
+                      </span>
+                    </div>
+                    <div className="tabular-nums flex items-center gap-1 text-slate-300">
+                      {item.active ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <PauseCircle className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                      <span>{item.completedCoordinations} coordinations</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

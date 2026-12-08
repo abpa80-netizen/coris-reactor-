@@ -236,7 +236,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   ]);
   const [customChannelNote, setCustomChannelNote] = useState('');
   const [additionalInfo, setAdditionalInfo] = useState(
-    'Échange coordonné directement entre membres vérifiés. Merci d’indiquer l’option qui vous intéresse.'
+    'Échange coordonné directement entre membres. Merci d’indiquer l’option qui vous intéresse.'
   );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
@@ -500,7 +500,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       authorId: currentUser.id,
       authorName: currentUser.fullName,
       authorCountry: currentUser.country,
-      authorVerified: currentUser.verificationStatus === 'verified',
+      authorVerified: false,
       authorCompletedCount: currentUser.completedExchanges,
       assetType: getPrimaryAssetType(resolvedAvailable, persistedOptions),
       assetLabel: `${formatNumber(resolvedAvailable.amount)} ${resolvedAvailable.displayLabel}`,
@@ -509,10 +509,10 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       country,
       paymentMethods: resolvedTransferMethods,
       transactionMode: selectedMode,
-      escrowConsentConfirmed: selectedMode === 'escrow_optional' ? escrowMutualConsent : undefined,
+      escrowConsentConfirmed: false,
       escrowOptionalNote:
         selectedMode === 'escrow_optional'
-          ? 'Séquestre facultatif soumis à l’accord explicite des deux membres et à un intermédiaire légalement habilité dans le pays concerné.'
+          ? 'Séquestre facultatif en attente : nécessite le consentement explicite des deux parties et un intermédiaire légalement habilité dans le pays concerné.'
           : undefined,
       terms:
         additionalInfo.trim() ||
@@ -1160,7 +1160,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                   </div>
                   <div className="text-[#5EEAD4] font-medium">{contactDisplay}</div>
                   <p className="text-slate-400 leading-relaxed">
-                    Modifiable à tout moment dans votre espace « Profil et vérification ».
+                    Modifiable à tout moment dans votre espace « Mon compte ».
                   </p>
                 </div>
               </div>
@@ -1173,10 +1173,10 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     <span>Cadre du séquestre facultatif</span>
                   </div>
                   <ul className="text-xs text-slate-200 space-y-1.5 list-disc pl-4 leading-relaxed">
-                    <li>L’accord explicite des deux membres est obligatoire avant activation.</li>
+                    <li>Le consentement explicite et distinct de l’acheteur et du vendeur est obligatoire.</li>
                     <li>Un intermédiaire doit être légalement habilité dans le pays concerné.</li>
-                    <li>Un intermédiaire non habilité ne peut jamais conserver des fonds.</li>
-                    <li>CORIS REACTOR ne détient ni ne transfère automatiquement les fonds.</li>
+                    <li>Tant que ces conditions ne sont pas réunies, le séquestre reste en attente et n’est pas activé.</li>
+                    <li>CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.</li>
                   </ul>
                   <label className="flex items-start gap-2.5 pt-2 border-t border-[#D4AF37]/25 text-xs text-white cursor-pointer">
                     <input
@@ -1186,7 +1186,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                       className="mt-0.5 rounded accent-[#D4AF37]"
                     />
                     <span>
-                      Je confirme avoir pris connaissance de ces conditions pour le séquestre facultatif et j’accepte de solliciter uniquement un intermédiaire légalement habilité avec l’accord des deux parties.
+                      Je confirme proposer ce mode à titre facultatif et je comprends que le séquestre restera en attente tant que les deux parties n’auront pas consenti et qu’un intermédiaire légalement habilité dans le pays ne sera pas confirmé.
                     </span>
                   </label>
                 </div>

@@ -5,6 +5,7 @@ import {
   FileText,
   ShieldCheck,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -15,18 +16,33 @@ import {
   getTransactionModeLabel,
   getTransactionStatusMeta,
 } from '../utils/statusHelpers';
-import type { Transaction, TransactionStatus, TransferProof } from '../types/coris';
+import {
+  canTransitionToCompleted,
+  evaluateEscrowActivation,
+  type TransactionParty,
+} from '../utils/transactionRules';
+import type {
+  Intermediary,
+  Transaction,
+  TransactionStatus,
+  TransferProof,
+} from '../types/coris';
 
 interface TransactionsPageProps {
   transactions: Transaction[];
+  intermediaries: Intermediary[];
   selectedTxId?: string | null;
-  onAddProof: (txId: string, proof: TransferProof) => void;
-  onConfirmReceipt: (txId: string) => void;
-  onGrantEscrowConsent: (txId: string) => void;
+  onAddProof: (
+    txId: string,
+    proof: Omit<TransferProof, 'isDeclarativeOnly' | 'verified'>
+  ) => void;
+  onConfirmReceipt: (txId: string, party: TransactionParty) => void;
+  onGrantEscrowConsent: (txId: string, party: TransactionParty) => void;
 }
 
 export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   transactions,
+  intermediaries,
   selectedTxId,
   onAddProof,
   onConfirmReceipt,
@@ -61,7 +77,9 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     if (!activeTx) return;
     setNetworkOrChannel(activeTx.paymentMethod);
     setAmountLabel(`${formatNumber(activeTx.counterValue)} ${activeTx.counterCurrency}`);
-    setRecipientLabel(activeTx.currentUserSide === 'buy' ? activeTx.sellerName : activeTx.buyerName);
+    setRecipientLabel(
+      activeTx.currentUserSide === 'buy' ? activeTx.sellerName : activeTx.buyerName
+    );
     setTxid('');
     setProofNote('');
     setProofModalOpen(true);
@@ -72,24 +90,53 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     if (!activeTx || !networkOrChannel.trim() || !amountLabel.trim() || !recipientLabel.trim()) {
       return;
     }
-    const newProof: TransferProof = {
+    const declaredByName =
+      activeTx.currentUserSide === 'buy' ? activeTx.buyerName : activeTx.sellerName;
+    onAddProof(activeTx.id, {
       id: `prf-${Date.now()}`,
-      declaredBy: 'Amadou Kouyaté',
+      declaredBy: declaredByName,
       networkOrChannel: networkOrChannel.trim(),
       amountLabel: amountLabel.trim(),
       recipientLabel: recipientLabel.trim(),
       txid: txid.trim() || undefined,
       note: proofNote.trim() || undefined,
-      declaredAt: 'À l’instant (session démo)',
-      isDeclarativeOnly: true,
-    };
-    onAddProof(activeTx.id, newProof);
+      declaredAt: 'À l’instant (déclaratif uniquement)',
+    });
     setProofModalOpen(false);
   };
 
   const firstPendingIndex = activeTx
     ? activeTx.steps.findIndex((s) => !s.completed)
     : -1;
+
+  const escrowEvaluation = activeTx
+    ? evaluateEscrowActivation(activeTx, intermediaries)
+    : null;
+  const completionCheck = activeTx
+    ? canTransitionToCompleted(activeTx, intermediaries)
+    : null;
+
+  const currentUserParty: TransactionParty | null = activeTx
+    ? activeTx.currentUserSide === 'buy'
+      ? 'buyer'
+      : 'seller'
+    : null;
+
+  const isEscrowBlockingActions = Boolean(
+    activeTx?.mode === 'escrow_optional' && escrowEvaluation && !escrowEvaluation.isActivated
+  );
+
+  const currentUserHasConfirmedReceipt = activeTx
+    ? currentUserParty === 'buyer'
+      ? activeTx.buyerConfirmedReceipt
+      : activeTx.sellerConfirmedReceipt
+    : false;
+
+  const currentUserHasConsentedEscrow = activeTx
+    ? currentUserParty === 'buyer'
+      ? activeTx.buyerEscrowAccepted
+      : activeTx.sellerEscrowAccepted
+    : false;
 
   return (
     <div className="space-y-6">
@@ -99,15 +146,17 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             Mes échanges et suivi de coordination
           </h1>
           <p className="text-sm text-slate-300 mt-1">
-            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme, étapes de coordination et confirmations mutuelles.
+            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme. La clôture exige obligatoirement la confirmation distincte de l’acheteur et du vendeur.
           </p>
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-[#0B1830] border border-white/10 rounded-xl overflow-x-auto max-w-full">
           {[
             { id: 'all', label: 'Tous' },
+            { id: 'awaiting_escrow_requirements', label: 'Séquestre en attente' },
             { id: 'awaiting_payment', label: 'En attente' },
             { id: 'proof_declared', label: 'Preuve déclarée' },
+            { id: 'awaiting_counterparty_confirmation', label: 'Confirmations (1/2)' },
             { id: 'completed', label: 'Terminés' },
           ].map((tab) => (
             <button
@@ -130,13 +179,24 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
         <div className="p-3.5 rounded-xl bg-[#0B1830] border border-white/12 tabular-nums">
           <div className="text-[11px] text-slate-400">En cours</div>
           <div className="font-display text-lg sm:text-xl font-bold text-[#2DD4BF] mt-0.5">
-            {transactions.filter((t) => t.status !== 'completed' && t.status !== 'cancelled').length}
+            {
+              transactions.filter(
+                (t) => t.status !== 'completed' && t.status !== 'cancelled'
+              ).length
+            }
           </div>
         </div>
         <div className="p-3.5 rounded-xl bg-[#0B1830] border border-white/12 tabular-nums">
-          <div className="text-[11px] text-slate-400">Terminées</div>
+          <div className="text-[11px] text-slate-400">Terminées (2/2)</div>
           <div className="font-display text-lg sm:text-xl font-bold text-emerald-300 mt-0.5">
-            {transactions.filter((t) => t.status === 'completed').length}
+            {
+              transactions.filter(
+                (t) =>
+                  t.status === 'completed' &&
+                  t.buyerConfirmedReceipt &&
+                  t.sellerConfirmedReceipt
+              ).length
+            }
           </div>
         </div>
         <div className="p-3.5 rounded-xl bg-[#0B1830] border border-white/12 tabular-nums">
@@ -219,50 +279,189 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-[#060E1F]/60 border border-white/10">
-                    <div className="text-slate-400">Acheteur</div>
-                    <div className="font-semibold text-sm text-white mt-0.5">
-                      {activeTx.buyerName}
+                {/* Mutual Confirmation Parties Card */}
+                <div
+                  data-testid="mutual-confirmations-panel"
+                  className="p-4 rounded-xl bg-[#060E1F]/80 border border-white/12 space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-white">
+                      Confirmations mutuelles de réception (2/2 requises)
+                    </span>
+                    <span className="text-[#5EEAD4] font-semibold tabular-nums">
+                      {(activeTx.buyerConfirmedReceipt ? 1 : 0) +
+                        (activeTx.sellerConfirmedReceipt ? 1 : 0)}{' '}
+                      / 2 confirmées
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      data-testid="buyer-confirmation-box"
+                      className={`p-3 rounded-xl border ${
+                        activeTx.buyerConfirmedReceipt
+                          ? 'bg-emerald-500/10 border-emerald-400/35'
+                          : 'bg-[#0B1830] border-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400">
+                          Acheteur {activeTx.currentUserSide === 'buy' ? '(Vous)' : ''}
+                        </span>
+                        <StatusBadge
+                          tone={activeTx.buyerConfirmedReceipt ? 'success' : 'warning'}
+                          label={
+                            activeTx.buyerConfirmedReceipt
+                              ? 'Confirmé'
+                              : 'En attente'
+                          }
+                        />
+                      </div>
+                      <div className="font-semibold text-sm text-white mt-1">
+                        {activeTx.buyerName}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        {activeTx.buyerConfirmedReceipt
+                          ? `Réception confirmée (${activeTx.buyerConfirmedAt || 'enregistrée'})`
+                          : 'Confirmation distincte de l’acheteur requise'}
+                      </div>
+                    </div>
+
+                    <div
+                      data-testid="seller-confirmation-box"
+                      className={`p-3 rounded-xl border ${
+                        activeTx.sellerConfirmedReceipt
+                          ? 'bg-emerald-500/10 border-emerald-400/35'
+                          : 'bg-[#0B1830] border-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400">
+                          Vendeur {activeTx.currentUserSide === 'sell' ? '(Vous)' : ''}
+                        </span>
+                        <StatusBadge
+                          tone={activeTx.sellerConfirmedReceipt ? 'success' : 'warning'}
+                          label={
+                            activeTx.sellerConfirmedReceipt
+                              ? 'Confirmé'
+                              : 'En attente'
+                          }
+                        />
+                      </div>
+                      <div className="font-semibold text-sm text-white mt-1">
+                        {activeTx.sellerName}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        {activeTx.sellerConfirmedReceipt
+                          ? `Réception confirmée (${activeTx.sellerConfirmedAt || 'enregistrée'})`
+                          : 'Confirmation distincte du vendeur requise'}
+                      </div>
                     </div>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#060E1F]/60 border border-white/10">
-                    <div className="text-slate-400">Vendeur</div>
-                    <div className="font-semibold text-sm text-white mt-0.5">
-                      {activeTx.sellerName}
-                    </div>
-                  </div>
+
+                  {completionCheck && !completionCheck.allowed && (
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      {completionCheck.reason} Un seul membre ne peut jamais faire passer une transaction au statut « Terminée ».
+                    </p>
+                  )}
                 </div>
 
-                {activeTx.mode === 'escrow_optional' && (
-                  <div className="p-4 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/40 text-xs text-slate-200 space-y-2">
+                {/* Optional Escrow Rules & Blocking Panel */}
+                {activeTx.mode === 'escrow_optional' && escrowEvaluation && (
+                  <div
+                    data-testid="escrow-requirements-panel"
+                    className={`p-4 rounded-xl border text-xs text-slate-200 space-y-3 ${
+                      escrowEvaluation.isActivated
+                        ? 'bg-emerald-500/10 border-emerald-400/40'
+                        : 'bg-[#D4AF37]/12 border-[#D4AF37]/40'
+                    }`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#F2D785] flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
                         Séquestre facultatif
                       </span>
-                      <span className="font-medium text-white">
-                        {activeTx.sellerEscrowAccepted
-                          ? 'Accord vendeur confirmé'
-                          : 'En attente de l’accord explicite du vendeur'}
-                      </span>
+                      <StatusBadge
+                        tone={escrowEvaluation.isActivated ? 'success' : 'warning'}
+                        label={
+                          escrowEvaluation.isActivated
+                            ? 'Conditions réunies — Séquestre actif'
+                            : 'En attente — Séquestre non activé'
+                        }
+                      />
                     </div>
-                    <p className="leading-relaxed">
-                      Intermédiaire désigné :{' '}
-                      <strong className="text-white">
-                        {activeTx.intermediaryName || 'À sélectionner'}
-                      </strong>
-                      {activeTx.intermediaryHasCustodyAuth
-                        ? ' — Habilité légalement à conserver des fonds dans le pays concerné (vérifié par Administration).'
-                        : ' — Coordination uniquement (ne conserve pas les fonds).'}
-                    </p>
-                    {!activeTx.sellerEscrowAccepted && (
+
+                    <ul className="space-y-1.5 text-xs">
+                      <li className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#060E1F]/70 border border-white/10">
+                        <span>1. Consentement explicite acheteur ({activeTx.buyerName})</span>
+                        <span
+                          className={
+                            escrowEvaluation.buyerConsented
+                              ? 'font-semibold text-emerald-300'
+                              : 'font-semibold text-amber-300'
+                          }
+                        >
+                          {escrowEvaluation.buyerConsented ? 'Confirmé' : 'En attente'}
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#060E1F]/70 border border-white/10">
+                        <span>2. Consentement explicite vendeur ({activeTx.sellerName})</span>
+                        <span
+                          className={
+                            escrowEvaluation.sellerConsented
+                              ? 'font-semibold text-emerald-300'
+                              : 'font-semibold text-amber-300'
+                          }
+                        >
+                          {escrowEvaluation.sellerConsented ? 'Confirmé' : 'En attente'}
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#060E1F]/70 border border-white/10">
+                        <span>
+                          3. Intermédiaire légalement habilité ({activeTx.country}) :{' '}
+                          <strong className="text-white">
+                            {activeTx.intermediaryName || 'Non désigné'}
+                          </strong>
+                        </span>
+                        <span
+                          className={
+                            escrowEvaluation.intermediaryLegallyAuthorized &&
+                            escrowEvaluation.intermediaryCoversCountry
+                              ? 'font-semibold text-emerald-300'
+                              : 'font-semibold text-amber-300'
+                          }
+                        >
+                          {escrowEvaluation.intermediaryLegallyAuthorized &&
+                          escrowEvaluation.intermediaryCoversCountry
+                            ? 'Habilité'
+                            : 'Non vérifié / Requis'}
+                        </span>
+                      </li>
+                    </ul>
+
+                    {!escrowEvaluation.isActivated && (
+                      <div className="p-2.5 rounded-lg bg-[#060E1F] border border-amber-400/30 text-[11px] text-amber-200 flex items-start gap-2">
+                        <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <div className="font-semibold">
+                            Le séquestre reste bloqué en attente tant que ces conditions ne sont pas toutes réunies.
+                          </div>
+                          <div>
+                            CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds, et ne simule aucune habilitation légale.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {currentUserParty && !currentUserHasConsentedEscrow && (
                       <Button
                         variant="gold"
                         size="sm"
-                        onClick={() => onGrantEscrowConsent(activeTx.id)}
+                        onClick={() =>
+                          onGrantEscrowConsent(activeTx.id, currentUserParty)
+                        }
                       >
-                        Confirmer l’accord vendeur pour le séquestre
+                        Confirmer mon consentement ({currentUserParty === 'buyer' ? 'Acheteur' : 'Vendeur'}) pour le séquestre
                       </Button>
                     )}
                   </div>
@@ -275,7 +474,8 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                       Timeline de progression
                     </h3>
                     <span className="text-xs text-slate-400 tabular-nums">
-                      {activeTx.steps.filter((s) => s.completed).length} / {activeTx.steps.length} étapes
+                      {activeTx.steps.filter((s) => s.completed).length} /{' '}
+                      {activeTx.steps.length} étapes
                     </span>
                   </div>
 
@@ -328,7 +528,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                               </div>
                               <div className="text-[11px] text-slate-400 mt-0.5">
                                 {step.completed
-                                  ? 'Étape validée'
+                                  ? 'Enregistrée'
                                   : isCurrent
                                   ? 'Action attendue'
                                   : 'Étape à venir'}
@@ -352,22 +552,24 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                     <h3 className="font-display text-sm font-semibold text-white">
                       Preuves déclaratives de transfert externe
                     </h3>
-                    {activeTx.status !== 'completed' && activeTx.status !== 'cancelled' && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={<FileText className="w-3.5 h-3.5" />}
-                        onClick={handleOpenProofModal}
-                      >
-                        Déclarer un transfert
-                      </Button>
-                    )}
+                    {activeTx.status !== 'completed' &&
+                      activeTx.status !== 'cancelled' &&
+                      !isEscrowBlockingActions && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<FileText className="w-3.5 h-3.5" />}
+                          onClick={handleOpenProofModal}
+                        >
+                          Déclarer un transfert
+                        </Button>
+                      )}
                   </div>
 
                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200 mb-3 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
                     <span>
-                      Les informations ci-dessous sont purement déclaratives. CORIS REACTOR ne réalise aucune vérification automatique on-chain ni bancaire des TXID saisis.
+                      Une preuve déclarée ou un TXID renseigné reste purement déclaratif et n’est jamais considéré comme vérifié. Aucun transfert externe n’est confirmé automatiquement par CORIS REACTOR.
                     </span>
                   </div>
 
@@ -387,29 +589,38 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                               Déclaré par {proof.declaredBy}
                             </span>
                             <span className="text-[#E6C776] tabular-nums">
-                              {proof.declaredAt} · Déclaratif uniquement
+                              {proof.declaredAt} · Non vérifié (déclaratif uniquement)
                             </span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-300">
                             <div>
                               Réseau / Canal :{' '}
-                              <strong className="text-white">{proof.networkOrChannel}</strong>
+                              <strong className="text-white">
+                                {proof.networkOrChannel}
+                              </strong>
                             </div>
                             <div className="tabular-nums">
-                              Montant : <strong className="text-[#2DD4BF]">{proof.amountLabel}</strong>
+                              Montant déclaré :{' '}
+                              <strong className="text-[#2DD4BF]">
+                                {proof.amountLabel}
+                              </strong>
                             </div>
                             <div>
-                              Destinataire :{' '}
-                              <strong className="text-white">{proof.recipientLabel}</strong>
+                              Destinataire déclaré :{' '}
+                              <strong className="text-white">
+                                {proof.recipientLabel}
+                              </strong>
                             </div>
                             {proof.txid && (
                               <div className="font-mono break-all">
-                                TXID (non vérifié auto.) :{' '}
+                                TXID (non vérifié) :{' '}
                                 <strong className="text-white">{proof.txid}</strong>
                               </div>
                             )}
                           </div>
-                          {proof.note && <p className="text-slate-400 italic">{proof.note}</p>}
+                          {proof.note && (
+                            <p className="text-slate-400 italic">{proof.note}</p>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -417,18 +628,34 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                 </div>
 
                 {/* Footer Actions */}
-                {activeTx.status !== 'completed' && (
-                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
-                    <Button
-                      variant="primary"
-                      size="md"
-                      icon={<Check className="w-4 h-4" />}
-                      onClick={() => onConfirmReceipt(activeTx.id)}
-                    >
-                      Confirmer la réception
-                    </Button>
-                  </div>
-                )}
+                {activeTx.status !== 'completed' &&
+                  activeTx.status !== 'cancelled' &&
+                  currentUserParty && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
+                      <span className="text-xs text-slate-300">
+                        {isEscrowBlockingActions
+                          ? 'Confirmation bloquée tant que le séquestre facultatif est en attente.'
+                          : currentUserHasConfirmedReceipt
+                            ? 'Votre confirmation est enregistrée. En attente de la confirmation de l’autre partie.'
+                            : 'Ne confirmez qu’après réception réelle sur votre compte ou portefeuille externe.'}
+                      </span>
+                      <Button
+                        variant="primary"
+                        size="md"
+                        disabled={
+                          isEscrowBlockingActions || currentUserHasConfirmedReceipt
+                        }
+                        icon={<Check className="w-4 h-4" />}
+                        onClick={() =>
+                          onConfirmReceipt(activeTx.id, currentUserParty)
+                        }
+                      >
+                        {currentUserHasConfirmedReceipt
+                          ? `Votre confirmation (${currentUserParty === 'buyer' ? 'Acheteur' : 'Vendeur'}) enregistrée`
+                          : `Confirmer ma réception (${currentUserParty === 'buyer' ? 'Acheteur' : 'Vendeur'})`}
+                      </Button>
+                    </div>
+                  )}
               </div>
             </Card>
           </div>
@@ -454,7 +681,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
       >
         <form id="proof-form" onSubmit={handleProofSubmit} className="space-y-4 text-sm">
           <div className="p-3 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 text-xs text-slate-200">
-            Rappel : pour les cryptomonnaies, seuls les réseaux USDT (TRC20 / BEP20) et USDC (BEP20) sont pris en charge à titre déclaratif. Aucun TXID n’est vérifié automatiquement sur la blockchain.
+            Rappel : pour les cryptomonnaies, seuls les réseaux USDT (TRC20 / BEP20) et USDC (BEP20) sont pris en charge à titre déclaratif. Aucun TXID ni transfert externe n’est vérifié ni confirmé automatiquement.
           </div>
 
           <div>
@@ -500,7 +727,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Référence ou TXID éventuel (déclaratif uniquement)
+              Référence ou TXID éventuel (déclaratif uniquement, non vérifié)
             </label>
             <input
               type="text"

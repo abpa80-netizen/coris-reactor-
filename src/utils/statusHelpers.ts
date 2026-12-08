@@ -1,5 +1,4 @@
 import type {
-  DisputeStatus,
   OfferStatus,
   TransactionMode,
   TransactionStatus,
@@ -14,16 +13,16 @@ export function getTransactionStatusMeta(status: TransactionStatus): {
   switch (status) {
     case 'initiated':
       return { label: 'Initiée', tone: 'navy' };
-    case 'awaiting_seller_escrow_consent':
-      return { label: 'Accord vendeur séquestre requis', tone: 'warning' };
+    case 'awaiting_escrow_requirements':
+      return { label: 'Séquestre en attente (conditions requises)', tone: 'warning' };
     case 'awaiting_payment':
       return { label: 'En attente de transfert externe', tone: 'warning' };
     case 'proof_declared':
-      return { label: 'Preuve déclarative soumise', tone: 'gold' };
+      return { label: 'Preuve déclarative soumise (non vérifiée)', tone: 'gold' };
+    case 'awaiting_counterparty_confirmation':
+      return { label: 'Confirmation mutuelle en attente (1/2)', tone: 'gold' };
     case 'completed':
-      return { label: 'Terminée et confirmée', tone: 'success' };
-    case 'disputed':
-      return { label: 'En litige', tone: 'danger' };
+      return { label: 'Terminée et confirmée (2/2)', tone: 'success' };
     case 'cancelled':
       return { label: 'Annulée', tone: 'neutral' };
   }
@@ -49,29 +48,11 @@ export function getVerificationMeta(status: VerificationStatus): {
 } {
   switch (status) {
     case 'verified':
-      return { label: 'Profil vérifié', tone: 'success' };
+      return { label: 'Profil déclaratif', tone: 'navy' };
     case 'pending':
-      return { label: 'Vérification en cours', tone: 'warning' };
+      return { label: 'Profil déclaratif', tone: 'navy' };
     case 'unverified':
-      return { label: 'Non vérifié', tone: 'danger' };
-  }
-}
-
-export function getDisputeStatusMeta(status: DisputeStatus): {
-  label: string;
-  tone: SemanticTone;
-} {
-  switch (status) {
-    case 'open':
-      return { label: 'Ouvert', tone: 'danger' };
-    case 'under_review':
-      return { label: 'En cours d’examen', tone: 'warning' };
-    case 'resolved_buyer':
-      return { label: 'Décision : Acheteur', tone: 'success' };
-    case 'resolved_seller':
-      return { label: 'Décision : Vendeur', tone: 'success' };
-    case 'closed':
-      return { label: 'Dossier clôturé', tone: 'neutral' };
+      return { label: 'Profil déclaratif (non vérifié KYC)', tone: 'neutral' };
   }
 }
 

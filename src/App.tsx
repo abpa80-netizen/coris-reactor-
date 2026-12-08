@@ -14,10 +14,8 @@ import { MenuPage, type AppPreferences, type MenuSubView } from './pages/MenuPag
 import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import {
-  DEMO_AUDIT_LOGS,
   DEMO_CONVERSATIONS,
   DEMO_CURRENT_USER,
-  DEMO_DISPUTES,
   DEMO_INTERMEDIARIES,
   DEMO_MEMBERS,
   DEMO_NOTIFICATIONS,
@@ -27,10 +25,14 @@ import {
   formatNumber,
 } from './data/demoData';
 import { useTranslation } from './i18n/useTranslation';
+import {
+  applyDeclarativeProof,
+  confirmPartyReceipt,
+  grantPartyEscrowConsent,
+  type TransactionParty,
+} from './utils/transactionRules';
 import type {
-  AuditLogEntry,
   Conversation,
-  Dispute,
   Intermediary,
   ModuleId,
   NotificationItem,
@@ -55,8 +57,6 @@ export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(DEMO_TRANSACTIONS);
   const [intermediaries, setIntermediaries] = useState<Intermediary[]>(DEMO_INTERMEDIARIES);
   const [conversations, setConversations] = useState<Conversation[]>(DEMO_CONVERSATIONS);
-  const [disputes, setDisputes] = useState<Dispute[]>(DEMO_DISPUTES);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(DEMO_AUDIT_LOGS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(DEMO_NOTIFICATIONS);
   const [settings, setSettings] = useState<PlatformSettings>(DEMO_PLATFORM_SETTINGS);
 
@@ -130,8 +130,6 @@ export default function App() {
     setTransactions(DEMO_TRANSACTIONS);
     setIntermediaries(DEMO_INTERMEDIARIES);
     setConversations(DEMO_CONVERSATIONS);
-    setDisputes(DEMO_DISPUTES);
-    setAuditLogs(DEMO_AUDIT_LOGS);
     setNotifications(DEMO_NOTIFICATIONS);
     setSettings(DEMO_PLATFORM_SETTINGS);
     setFavoriteOfferIds(['off-01', 'off-02']);
@@ -257,52 +255,41 @@ export default function App() {
     setOffers((prev) => prev.filter((o) => o.id !== offerId));
   };
 
-  const handleAddProof = (txId: string, proof: TransferProof) => {
+  const handleAddProof = (
+    txId: string,
+    proof: Omit<TransferProof, 'isDeclarativeOnly' | 'verified'>
+  ) => {
+    setTransactions((prev) =>
+      prev.map((tx) =>
+        tx.id === txId ? applyDeclarativeProof(tx, proof, intermediaries) : tx
+      )
+    );
+  };
+
+  const handleConfirmReceipt = (txId: string, party: TransactionParty) => {
     setTransactions((prev) =>
       prev.map((tx) => {
         if (tx.id !== txId) return tx;
-        const updatedSteps = tx.steps.map((step, idx) =>
-          idx === tx.steps.length - 2 ? { ...step, completed: true, timestamp: 'À l’instant' } : step
-        );
-        return {
-          ...tx,
-          status: 'proof_declared',
-          proofs: [...tx.proofs, proof],
-          steps: updatedSteps,
-          updatedAt: 'À l’instant',
-        };
+        const allowedParty: TransactionParty =
+          tx.currentUserSide === 'buy' ? 'buyer' : 'seller';
+        if (party !== allowedParty) {
+          return tx;
+        }
+        return confirmPartyReceipt(tx, party, intermediaries);
       })
     );
   };
 
-  const handleConfirmReceipt = (txId: string) => {
+  const handleGrantEscrowConsent = (txId: string, party: TransactionParty) => {
     setTransactions((prev) =>
       prev.map((tx) => {
         if (tx.id !== txId) return tx;
-        return {
-          ...tx,
-          status: 'completed',
-          steps: tx.steps.map((s) => ({
-            ...s,
-            completed: true,
-            timestamp: s.timestamp || 'À l’instant',
-          })),
-          updatedAt: 'À l’instant',
-        };
-      })
-    );
-  };
-
-  const handleGrantEscrowConsent = (txId: string) => {
-    setTransactions((prev) =>
-      prev.map((tx) => {
-        if (tx.id !== txId) return tx;
-        return {
-          ...tx,
-          sellerEscrowAccepted: true,
-          status: tx.status === 'awaiting_seller_escrow_consent' ? 'awaiting_payment' : tx.status,
-          updatedAt: 'À l’instant',
-        };
+        const allowedParty: TransactionParty =
+          tx.currentUserSide === 'buy' ? 'buyer' : 'seller';
+        if (party !== allowedParty) {
+          return tx;
+        }
+        return grantPartyEscrowConsent(tx, party, intermediaries);
       })
     );
   };
@@ -340,50 +327,6 @@ export default function App() {
     setCurrentUser((prev) => ({ ...prev, ...patch }));
     setMembers((prev) =>
       prev.map((m) => (m.id === currentUser.id ? { ...m, ...patch } : m))
-    );
-  };
-
-  const handleCreateDispute = (newDispute: Dispute) => {
-    setDisputes((prev) => [newDispute, ...prev]);
-    setTransactions((prev) =>
-      prev.map((tx) =>
-        tx.reference === newDispute.transactionReference
-          ? { ...tx, status: 'disputed', updatedAt: 'À l’instant' }
-          : tx
-      )
-    );
-  };
-
-  const handleVerifyMember = (memberId: string) => {
-    setMembers((prev) =>
-      prev.map((m) =>
-        m.id === memberId
-          ? { ...m, verificationStatus: 'verified', kycLevel: 'Niveau 2 — Complet' }
-          : m
-      )
-    );
-    setAuditLogs((prev) => [
-      {
-        id: `aud-${Date.now()}`,
-        actor: `${currentUser.fullName} (Admin démo)`,
-        action: 'Validation profil KYC',
-        target: members.find((m) => m.id === memberId)?.fullName || memberId,
-        category: 'Membre',
-        timestamp: 'À l’instant',
-        detail: 'Action de démonstration locale.',
-        isDemo: true,
-      },
-      ...prev,
-    ]);
-  };
-
-  const handleToggleCustodyAuth = (intermediaryId: string) => {
-    setIntermediaries((prev) =>
-      prev.map((item) =>
-        item.id === intermediaryId
-          ? { ...item, legalCustodyAuthorized: !item.legalCustodyAuthorized }
-          : item
-      )
     );
   };
 
@@ -488,6 +431,7 @@ export default function App() {
           {activeModule === 'transactions' && (
             <TransactionsPage
               transactions={transactions}
+              intermediaries={intermediaries}
               selectedTxId={selectedTxId}
               onAddProof={handleAddProof}
               onConfirmReceipt={handleConfirmReceipt}

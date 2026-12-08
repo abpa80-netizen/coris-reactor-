@@ -186,6 +186,8 @@ export function getConfirmedCompletedExchangesCount(
   return transactions.filter(
     (tx) =>
       tx.status === 'completed' &&
+      tx.buyerConfirmedReceipt === true &&
+      tx.sellerConfirmedReceipt === true &&
       (tx.buyerName === memberName || tx.sellerName === memberName)
   ).length;
 }
@@ -214,10 +216,10 @@ export function resolveAccessibleContactDisplay(
     case 'internal_only':
       return `Messagerie interne (${author.handle})`;
     case 'verified_members':
-      if (viewer?.verificationStatus === 'verified') {
+      if (viewer?.id) {
         return `Messagerie interne (${author.handle}) · ${author.phone}`;
       }
-      return `Messagerie interne (${author.handle}) · Téléphone visible uniquement aux membres vérifiés`;
+      return `Messagerie interne (${author.handle}) · Téléphone visible aux membres actifs`;
     case 'phone_visible':
       return `Messagerie interne (${author.handle}) · ${author.phone}`;
   }

@@ -6,11 +6,8 @@ export type ModuleId =
   | 'transactions'
   | 'messaging'
   | 'account'
-  | 'profile'
   | 'menu'
-  | 'intermediaries'
-  | 'disputes'
-  | 'admin';
+  | 'intermediaries';
 
 export type LanguageCode = 'fr' | 'en';
 
@@ -45,17 +42,17 @@ export type OfferStatus = 'active' | 'paused' | 'closed';
 
 export type VerificationStatus = 'unverified' | 'pending' | 'verified';
 
-export type UserRole = 'member' | 'intermediary' | 'admin';
+export type UserRole = 'member' | 'intermediary';
 
 export type ContactPrivacy = 'internal_only' | 'verified_members' | 'phone_visible';
 
 export type TransactionStatus =
   | 'initiated'
-  | 'awaiting_seller_escrow_consent'
+  | 'awaiting_escrow_requirements'
   | 'awaiting_payment'
   | 'proof_declared'
+  | 'awaiting_counterparty_confirmation'
   | 'completed'
-  | 'disputed'
   | 'cancelled';
 
 export interface UserProfile {
@@ -68,7 +65,7 @@ export interface UserProfile {
   city: string;
   role: UserRole;
   verificationStatus: VerificationStatus;
-  kycLevel: 'Niveau 1 — Identité' | 'Niveau 2 — Complet' | 'En attente';
+  kycLevel: 'Non vérifié (déclaratif)' | 'En attente';
   joinedAt: string;
   completedExchanges: number;
   preferredLanguage: LanguageCode;
@@ -129,6 +126,7 @@ export interface TransferProof {
   note?: string;
   declaredAt: string;
   isDeclarativeOnly: true;
+  verified: false;
 }
 
 export interface TransactionStep {
@@ -151,7 +149,14 @@ export interface Transaction {
   sellerName: string;
   currentUserSide: OfferSide;
   mode: TransactionMode;
+  buyerEscrowAccepted: boolean;
+  buyerEscrowAcceptedAt?: string;
   sellerEscrowAccepted: boolean;
+  sellerEscrowAcceptedAt?: string;
+  buyerConfirmedReceipt: boolean;
+  buyerConfirmedAt?: string;
+  sellerConfirmedReceipt: boolean;
+  sellerConfirmedAt?: string;
   intermediaryId?: string;
   intermediaryName?: string;
   intermediaryHasCustodyAuth?: boolean;
@@ -172,8 +177,8 @@ export interface Intermediary {
   city: string;
   coveredCountries: string[];
   active: boolean;
-  kycVerified: boolean;
   legalCustodyAuthorized: boolean;
+  legalAuthorizationVerified: boolean;
   legalAuthReference?: string;
   roleScopeDescription: string;
   languages: string[];
@@ -198,34 +203,6 @@ export interface Conversation {
   unreadCount: number;
   lastMessageAt: string;
   messages: ChatMessage[];
-  isDemo: true;
-}
-
-export type DisputeStatus = 'open' | 'under_review' | 'resolved_buyer' | 'resolved_seller' | 'closed';
-
-export interface Dispute {
-  id: string;
-  reference: string;
-  transactionReference: string;
-  openedBy: string;
-  reason: string;
-  description: string;
-  evidenceItems: string[];
-  status: DisputeStatus;
-  decisionSummary?: string;
-  openedAt: string;
-  updatedAt: string;
-  isDemo: true;
-}
-
-export interface AuditLogEntry {
-  id: string;
-  actor: string;
-  action: string;
-  target: string;
-  category: 'Membre' | 'Offre' | 'Transaction' | 'Intermédiaire' | 'Litige' | 'Paramètre';
-  timestamp: string;
-  detail: string;
   isDemo: true;
 }
 

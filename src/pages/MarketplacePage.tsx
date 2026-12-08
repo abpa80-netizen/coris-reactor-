@@ -7,7 +7,6 @@ import {
   Heart,
   Lock,
   CheckCircle2,
-  Clock,
   RotateCcw,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
@@ -793,17 +792,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
-                  {detailOffer.authorVerified ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
-                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      Membre vérifié (KYC)
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200">
-                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                      Vérification en attente
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B1830] border border-white/15 text-slate-200">
+                    Profil déclaratif · Membre P2P
+                  </span>
                 </div>
               </div>
 
@@ -952,9 +943,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
 
               {detailOffer.transactionMode === 'escrow_optional' && (
                 <div className="p-3.5 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 text-xs text-slate-200 leading-relaxed">
-                  <strong className="text-[#F2D785]">Séquestre facultatif :</strong>{' '}
+                  <strong className="text-[#F2D785]">Séquestre facultatif (en attente d’accord) :</strong>{' '}
                   {detailOffer.escrowOptionalNote ||
-                    'Requiert l’accord explicite des deux membres avant activation et l’intervention d’un intermédiaire légalement habilité dans le pays.'}
+                    'Requiert le consentement explicite de l’acheteur et du vendeur ainsi que l’intervention d’un intermédiaire légalement habilité dans le pays concerné.'}
                 </div>
               )}
 

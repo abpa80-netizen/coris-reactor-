@@ -1,0 +1,497 @@
+import React, { useRef, useState } from 'react';
+import {
+  Camera,
+  CheckCircle2,
+  Lock,
+  LogOut,
+  Mail,
+  MapPin,
+  Phone,
+  RotateCcw,
+  User,
+} from 'lucide-react';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { SUPPORTED_COUNTRIES } from '../data/demoData';
+import {
+  formatCompletedExchangesLabel,
+  getConfirmedCompletedExchangesCount,
+} from '../utils/marketplaceQuery';
+import type { ContactPrivacy, Transaction, UserProfile } from '../types/coris';
+
+interface AccountPageProps {
+  currentUser: UserProfile;
+  transactions: Transaction[];
+  onUpdateProfile: (patch: Partial<UserProfile>) => void;
+  onLogout: () => void;
+}
+
+const inputCls =
+  'w-full h-11 sm:h-10 px-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]';
+
+const AVATAR_TONES: {
+  id: NonNullable<UserProfile['avatarTone']>;
+  label: string;
+  classes: string;
+}[] = [
+  {
+    id: 'gold',
+    label: 'Or CORIS',
+    classes: 'from-[#162F5E] to-[#0A1833] border-[#D4AF37]/80 text-white',
+  },
+  {
+    id: 'teal',
+    label: 'Turquoise',
+    classes: 'from-[#0D3B49] to-[#071A26] border-[#2DD4BF] text-[#5EEAD4]',
+  },
+  {
+    id: 'indigo',
+    label: 'Bleu nuit',
+    classes: 'from-[#1E2952] to-[#0B1228] border-[#60A5FA]/80 text-white',
+  },
+  {
+    id: 'emerald',
+    label: 'Émeraude',
+    classes: 'from-[#0E3A2F] to-[#071C17] border-emerald-400/80 text-emerald-200',
+  },
+];
+
+export function getAvatarToneClasses(tone?: UserProfile['avatarTone']): string {
+  return (
+    AVATAR_TONES.find((t) => t.id === tone)?.classes || AVATAR_TONES[0].classes
+  );
+}
+
+export const AccountPage: React.FC<AccountPageProps> = ({
+  currentUser,
+  transactions,
+  onUpdateProfile,
+  onLogout,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [fullName, setFullName] = useState(currentUser.fullName);
+  const [email, setEmail] = useState(currentUser.email);
+  const [phone, setPhone] = useState(currentUser.phone);
+  const [country, setCountry] = useState(currentUser.country);
+  const [city, setCity] = useState(currentUser.city);
+  const [bio, setBio] = useState(currentUser.bio);
+  const [contactPrivacy, setContactPrivacy] = useState<ContactPrivacy>(
+    currentUser.contactPrivacy
+  );
+  const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  const initials = currentUser.fullName
+    .split(' ')
+    .map((n) => n[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const completedCount = getConfirmedCompletedExchangesCount(
+    currentUser.fullName,
+    transactions
+  );
+  const completedLabel = formatCompletedExchangesLabel(completedCount);
+  const avatarToneClasses = getAvatarToneClasses(currentUser.avatarTone);
+
+  const triggerToast = (message: string) => {
+    setSavedToast(message);
+    setTimeout(() => setSavedToast(null), 3200);
+  };
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onUpdateProfile({ avatarUrl: reader.result });
+        triggerToast('Photo de profil mise à jour.');
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleSavePersonalInfo = (e: React.FormEvent) => {
+    e.preventDefault();
+    onUpdateProfile({
+      fullName: fullName.trim() || currentUser.fullName,
+      email: email.trim() || currentUser.email,
+      phone: phone.trim() || currentUser.phone,
+      country,
+      city: city.trim() || currentUser.city,
+      bio: bio.trim(),
+    });
+    triggerToast('Informations personnelles enregistrées.');
+  };
+
+  const handleSavePrivacy = (e: React.FormEvent) => {
+    e.preventDefault();
+    onUpdateProfile({ contactPrivacy });
+    triggerToast('Préférences de confidentialité mises à jour.');
+  };
+
+  return (
+    <div className="space-y-5" data-testid="account-page">
+      <div>
+        <h1 className="font-display text-2xl font-bold text-white">Mon compte</h1>
+        <p className="text-sm text-slate-300 mt-1">
+          Mon profil, mes informations personnelles, mon avatar, ma confidentialité et ma session.
+        </p>
+      </div>
+
+      {savedToast && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-200 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" />
+          <span>{savedToast}</span>
+        </div>
+      )}
+
+      {/* 1. Mon profil + Photo de profil / Avatar */}
+      <Card title="Mon profil">
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.fullName}
+                  className="w-16 h-16 rounded-full object-cover border-2 border-[#D4AF37]/80 shrink-0"
+                />
+              ) : (
+                <div
+                  className={`w-16 h-16 rounded-full bg-gradient-to-br border-2 flex items-center justify-center font-display font-bold text-lg shrink-0 ${avatarToneClasses}`}
+                >
+                  {initials}
+                </div>
+              )}
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-bold text-white truncate">
+                  {currentUser.fullName}
+                </h2>
+                <div className="text-xs font-mono text-[#5EEAD4]">
+                  {currentUser.handle}
+                </div>
+                <div className="text-xs text-slate-300 mt-0.5 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#E6C776] shrink-0" />
+                  <span>
+                    {currentUser.city}, {currentUser.country}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  Membre depuis le {currentUser.joinedAt} · {completedLabel}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarFileChange}
+                className="sr-only"
+                aria-label="Importer une photo de profil"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<Camera className="w-3.5 h-3.5" />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {currentUser.avatarUrl ? 'Changer la photo' : 'Ajouter une photo'}
+              </Button>
+              {currentUser.avatarUrl && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    onUpdateProfile({ avatarUrl: undefined });
+                    triggerToast('Avatar par initiales restauré.');
+                  }}
+                >
+                  Initiales
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {!currentUser.avatarUrl && (
+            <div className="pt-2 border-t border-white/10">
+              <div className="text-xs font-medium text-slate-300 mb-2">
+                Couleur de mon avatar
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {AVATAR_TONES.map((tone) => {
+                  const active = (currentUser.avatarTone || 'gold') === tone.id;
+                  return (
+                    <button
+                      key={tone.id}
+                      type="button"
+                      onClick={() => {
+                        onUpdateProfile({ avatarTone: tone.id });
+                        triggerToast('Style d’avatar mis à jour.');
+                      }}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#0F2447] border-[#2DD4BF] text-white'
+                          : 'bg-[#060E1F] border-white/15 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <span
+                        className={`w-4 h-4 rounded-full bg-gradient-to-br border ${tone.classes}`}
+                        aria-hidden="true"
+                      />
+                      <span>{tone.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* 2. Modifier mon nom, identifiant, pays/ville et coordonnées personnelles */}
+      <Card title="Mes informations personnelles et coordonnées">
+        <form onSubmit={handleSavePersonalInfo} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="account-full-name"
+                className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
+              >
+                <User className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                <span>Nom complet</span>
+              </label>
+              <input
+                id="account-full-name"
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="account-handle"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
+                Mon identifiant membre
+              </label>
+              <input
+                id="account-handle"
+                type="text"
+                disabled
+                value={currentUser.handle}
+                className="w-full h-11 sm:h-10 px-3 text-sm border border-white/10 bg-[#060E1F]/60 text-slate-400 rounded-xl font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="account-country"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
+                Mon pays
+              </label>
+              <select
+                id="account-country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className={inputCls}
+              >
+                {SUPPORTED_COUNTRIES.filter((c) => c !== 'Tous les pays').map(
+                  (c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="account-city"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
+                Ma ville
+              </label>
+              <input
+                id="account-city"
+                type="text"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="account-email"
+                className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#E6C776]" />
+                <span>Adresse courriel</span>
+              </label>
+              <input
+                id="account-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="account-phone"
+                className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                <span>Téléphone / Mobile Money</span>
+              </label>
+              <input
+                id="account-phone"
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={`${inputCls} tabular-nums`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="account-bio"
+              className="block text-xs font-medium text-slate-300 mb-1.5"
+            >
+              Présentation du profil
+            </label>
+            <textarea
+              id="account-bio"
+              rows={3}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              className="w-full p-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
+            />
+          </div>
+
+          <div className="pt-1 flex justify-end">
+            <Button type="submit" variant="primary">
+              Enregistrer mes informations
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* 3. Mes préférences de confidentialité */}
+      <Card title="Mes préférences de confidentialité">
+        <form onSubmit={handleSavePrivacy} className="space-y-4">
+          <div>
+            <label
+              htmlFor="account-privacy"
+              className="flex items-center gap-2 text-xs font-medium text-slate-300 mb-1.5"
+            >
+              <Lock className="w-3.5 h-3.5 text-[#E6C776]" />
+              <span>Visibilité de mes coordonnées personnelles</span>
+            </label>
+            <select
+              id="account-privacy"
+              value={contactPrivacy}
+              onChange={(e) =>
+                setContactPrivacy(e.target.value as ContactPrivacy)
+              }
+              className={inputCls}
+            >
+              <option value="internal_only">
+                Messagerie interne CORIS uniquement
+              </option>
+              <option value="verified_members">
+                Messagerie interne · Téléphone visible aux membres actifs
+              </option>
+              <option value="phone_visible">
+                Messagerie interne et numéro de téléphone visibles
+              </option>
+            </select>
+            <p className="text-xs text-slate-400 mt-1.5">
+              Détermine comment vos coordonnées apparaissent sur vos échanges et profil membre.
+            </p>
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" variant="secondary">
+              Enregistrer la confidentialité
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* 4. Déconnexion */}
+      <Card>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-white">
+              Session du compte
+            </div>
+            <div className="text-xs text-slate-300 mt-0.5">
+              Fermer votre session actuelle sur cet appareil.
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            icon={<LogOut className="w-4 h-4" />}
+            onClick={() => setLogoutConfirmOpen(true)}
+          >
+            Déconnexion
+          </Button>
+        </div>
+      </Card>
+
+      <Modal
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        title="Déconnexion du compte"
+        subtitle="CORIS REACTOR"
+        maxWidth="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              variant="danger"
+              icon={<LogOut className="w-4 h-4" />}
+              onClick={() => {
+                setLogoutConfirmOpen(false);
+                onLogout();
+              }}
+            >
+              Confirmer la déconnexion
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-200 leading-relaxed">
+          Voulez-vous fermer votre session actuelle et revenir à l’accueil ?
+        </p>
+      </Modal>
+    </div>
+  );
+};

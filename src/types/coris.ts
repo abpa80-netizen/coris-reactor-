@@ -5,7 +5,9 @@ export type ModuleId =
   | 'my-offers'
   | 'transactions'
   | 'messaging'
+  | 'account'
   | 'profile'
+  | 'menu'
   | 'intermediaries'
   | 'disputes'
   | 'admin';
@@ -16,7 +18,26 @@ export type OfferSide = 'buy' | 'sell';
 
 export type AssetType = 'Reactor' | 'MLC' | 'Devise externe';
 
-export type ExternalCurrency = 'XOF' | 'XAF' | 'EUR' | 'USD' | 'CAD' | 'USDT (TRC20)' | 'USDT (BEP20)' | 'USDC (BEP20)';
+export type ExchangeAssetCategory =
+  | 'Reactor'
+  | 'MLC'
+  | 'Partner'
+  | 'USDT'
+  | 'USDC'
+  | 'Fiat';
+
+export type CryptoNetwork = 'TRC20' | 'BEP20';
+
+export type ExternalCurrency =
+  | 'XOF'
+  | 'XAF'
+  | 'EUR'
+  | 'USD'
+  | 'MAD'
+  | 'CAD'
+  | 'USDT (TRC20)'
+  | 'USDT (BEP20)'
+  | 'USDC (BEP20)';
 
 export type TransactionMode = 'p2p_direct' | 'escrow_optional';
 
@@ -25,6 +46,8 @@ export type OfferStatus = 'active' | 'paused' | 'closed';
 export type VerificationStatus = 'unverified' | 'pending' | 'verified';
 
 export type UserRole = 'member' | 'intermediary' | 'admin';
+
+export type ContactPrivacy = 'internal_only' | 'verified_members' | 'phone_visible';
 
 export type TransactionStatus =
   | 'initiated'
@@ -49,8 +72,27 @@ export interface UserProfile {
   joinedAt: string;
   completedExchanges: number;
   preferredLanguage: LanguageCode;
+  contactPrivacy: ContactPrivacy;
   bio: string;
+  avatarUrl?: string;
+  avatarTone?: 'gold' | 'teal' | 'indigo' | 'emerald';
   isDemo: true;
+}
+
+export interface OfferAssetLeg {
+  category: ExchangeAssetCategory;
+  assetType: AssetType;
+  amount: number;
+  unit: string;
+  network?: CryptoNetwork;
+  displayLabel: string;
+  partnerId?: string;
+  logoPath?: string;
+  confirmedSymbol?: string | null;
+}
+
+export interface WantedOption extends OfferAssetLeg {
+  id: string;
 }
 
 export interface Offer {
@@ -60,19 +102,17 @@ export interface Offer {
   authorCountry: string;
   authorVerified: boolean;
   authorCompletedCount: number;
-  side: OfferSide;
   assetType: AssetType;
   assetLabel: string;
-  amount: number;
-  unitPrice: number;
-  settlementCurrency: ExternalCurrency;
-  minAmount: number;
-  maxAmount: number;
+  available: OfferAssetLeg;
+  wantedOptions: WantedOption[];
   country: string;
   paymentMethods: string[];
   transactionMode: TransactionMode;
+  escrowConsentConfirmed?: boolean;
   escrowOptionalNote?: string;
   terms: string;
+  contactDisplay: string;
   status: OfferStatus;
   createdAt: string;
   requestsCount: number;
@@ -206,3 +246,36 @@ export interface PlatformSettings {
   defaultLanguage: LanguageCode;
   maintenanceMode: boolean;
 }
+
+export type PartnerValidationStatus = 'validated' | 'pending_review';
+
+export type PartnerAssetBindingStatus = 'configured' | 'pending';
+
+export type PartnerLogoSurfaceTone = 'dark' | 'light' | 'brand-blue' | 'ice';
+
+export interface PartnerLogoPresentation {
+  surfaceTone: PartnerLogoSurfaceTone;
+  surfaceClass: string;
+  paddingClass: string;
+  hasTransparency: boolean;
+}
+
+export interface PartnerExchangeableAsset {
+  status: PartnerAssetBindingStatus;
+  symbol: string | null;
+  displayLabel: string;
+}
+
+export interface PartnerCatalogEntry {
+  id: string;
+  slug: string;
+  officialName: string;
+  originalFilename: string;
+  logoPath: string;
+  presentation: PartnerLogoPresentation;
+  description?: string;
+  validationStatus: PartnerValidationStatus;
+  exchangeableAsset: PartnerExchangeableAsset;
+  readyForForms: boolean;
+}
+

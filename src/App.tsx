@@ -9,10 +9,10 @@ import { PublishOfferPage } from './pages/PublishOfferPage';
 import { MyOffersPage } from './pages/MyOffersPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { MessagingPage } from './pages/MessagingPage';
-import { ProfileVerificationPage } from './pages/ProfileVerificationPage';
+import { AccountPage } from './pages/AccountPage';
+import { MenuPage, type AppPreferences, type MenuSubView } from './pages/MenuPage';
 import { IntermediariesPage } from './pages/IntermediariesPage';
-import { DisputesPage } from './pages/DisputesPage';
-import { AdminPage } from './pages/AdminPage';
+import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import {
   DEMO_AUDIT_LOGS,
   DEMO_CONVERSATIONS,
@@ -24,6 +24,7 @@ import {
   DEMO_OFFERS,
   DEMO_PLATFORM_SETTINGS,
   DEMO_TRANSACTIONS,
+  formatNumber,
 } from './data/demoData';
 import { useTranslation } from './i18n/useTranslation';
 import type {
@@ -39,12 +40,13 @@ import type {
   TransactionMode,
   TransferProof,
   UserProfile,
+  WantedOption,
 } from './types/coris';
 
 export default function App() {
   const { t } = useTranslation();
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutBannerVisible, setLogoutBannerVisible] = useState(false);
 
   // Isolated demonstration state
   const [currentUser, setCurrentUser] = useState<UserProfile>(DEMO_CURRENT_USER);
@@ -67,16 +69,22 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState<string>(
     DEMO_CONVERSATIONS[0].id
   );
-  const [preselectedDisputeTxRef, setPreselectedDisputeTxRef] = useState<string | null>(null);
+  const [menuRequestedSubView, setMenuRequestedSubView] = useState<MenuSubView | null>(null);
+  const [menuResetSignal, setMenuResetSignal] = useState(0);
+  const [appPreferences, setAppPreferences] = useState<AppPreferences>({
+    defaultMarketMode: 'all',
+    showCoordinationReminders: true,
+    compactOfferCards: true,
+  });
 
   const unreadMessagesCount = useMemo(
     () => conversations.reduce((sum, c) => sum + c.unreadCount, 0),
     [conversations]
   );
 
-  const openDisputesCount = useMemo(
-    () => disputes.filter((d) => d.status === 'open' || d.status === 'under_review').length,
-    [disputes]
+  const activeExchangesCount = useMemo(
+    () => transactions.filter((tx) => tx.status !== 'completed' && tx.status !== 'cancelled').length,
+    [transactions]
   );
 
   const moduleTitle =
@@ -84,19 +92,67 @@ export default function App() {
       ? 'Favoris'
       : t.nav.items[activeModule];
 
+  const myOffersCount = useMemo(
+    () => offers.filter((o) => o.authorId === currentUser.id).length,
+    [offers, currentUser.id]
+  );
+
   const handleNavigateModule = (module: ModuleId) => {
     setFavoritesMode(false);
+    setLogoutBannerVisible(false);
+    if (module === 'menu') {
+      setMenuRequestedSubView(null);
+      setMenuResetSignal((prev) => prev + 1);
+    }
+    if (module === 'marketplace' && appPreferences.defaultMarketMode !== 'all') {
+      setPreselectedMode(appPreferences.defaultMarketMode);
+    }
     setActiveModule(module);
+  };
+
+  const handleOpenHelpInMenu = () => {
+    setFavoritesMode(false);
+    setLogoutBannerVisible(false);
+    setMenuRequestedSubView('help');
+    setActiveModule('menu');
   };
 
   const handleOpenFavorites = () => {
     setFavoritesMode(true);
+    setLogoutBannerVisible(false);
     setActiveModule('marketplace');
+  };
+
+  const handleLogoutDemo = () => {
+    setCurrentUser(DEMO_CURRENT_USER);
+    setMembers(DEMO_MEMBERS);
+    setOffers(DEMO_OFFERS);
+    setTransactions(DEMO_TRANSACTIONS);
+    setIntermediaries(DEMO_INTERMEDIARIES);
+    setConversations(DEMO_CONVERSATIONS);
+    setDisputes(DEMO_DISPUTES);
+    setAuditLogs(DEMO_AUDIT_LOGS);
+    setNotifications(DEMO_NOTIFICATIONS);
+    setSettings(DEMO_PLATFORM_SETTINGS);
+    setFavoriteOfferIds(['off-01', 'off-02']);
+    setFavoritesMode(false);
+    setSelectedOfferId(null);
+    setPreselectedMode(null);
+    setSelectedTxId(null);
+    setActiveModule('dashboard');
+    setLogoutBannerVisible(true);
   };
 
   const handleExploreWithMode = (mode: TransactionMode) => {
     setFavoritesMode(false);
     setPreselectedMode(mode);
+    setActiveModule('marketplace');
+  };
+
+  const handleViewOfferFromBot = (offerId: string) => {
+    setFavoritesMode(false);
+    setPreselectedMode(null);
+    setSelectedOfferId(offerId);
     setActiveModule('marketplace');
   };
 
@@ -116,12 +172,41 @@ export default function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
-  const handleContactAuthor = (offer: Offer) => {
+  const handleContactAuthor = (offer: Offer, selectedOption?: WantedOption) => {
+    const chosenOption = selectedOption || offer.wantedOptions[0];
+    const optionIndex = chosenOption
+      ? offer.wantedOptions.findIndex((o) => o.id === chosenOption.id) + 1
+      : 1;
+    const optionSummary = chosenOption
+      ? `Option ${optionIndex > 0 ? optionIndex : 1} : ${formatNumber(chosenOption.amount)} ${chosenOption.displayLabel}`
+      : 'Option à préciser';
+    const offerRef = offer.id.toUpperCase();
+    const introText = `Bonjour ${offer.authorName}, concernant votre annonce ${offerRef} (${formatNumber(offer.available.amount)} ${offer.available.displayLabel} disponibles · ${offer.country}), je suis intéressé(e) par : ${optionSummary}.`;
+
     const existing = conversations.find((c) => c.peerName === offer.authorName);
     if (existing) {
       setActiveConversationId(existing.id);
       setConversations((prev) =>
-        prev.map((c) => (c.id === existing.id ? { ...c, unreadCount: 0 } : c))
+        prev.map((c) =>
+          c.id === existing.id
+            ? {
+                ...c,
+                unreadCount: 0,
+                relatedReference: `${offerRef} · ${optionSummary}`,
+                lastMessageAt: 'À l’instant',
+                messages: [
+                  ...c.messages,
+                  {
+                    id: `msg-${Date.now()}`,
+                    senderName: currentUser.fullName,
+                    isCurrentUser: true,
+                    content: introText,
+                    sentAt: 'À l’instant',
+                  },
+                ],
+              }
+            : c
+        )
       );
     } else {
       const newConv: Conversation = {
@@ -129,7 +214,7 @@ export default function App() {
         peerName: offer.authorName,
         peerCountry: offer.country,
         peerVerified: offer.authorVerified,
-        relatedReference: `Offre ${offer.assetLabel}`,
+        relatedReference: `${offerRef} · ${optionSummary}`,
         unreadCount: 0,
         lastMessageAt: 'À l’instant',
         messages: [
@@ -137,7 +222,7 @@ export default function App() {
             id: `msg-${Date.now()}`,
             senderName: currentUser.fullName,
             isCurrentUser: true,
-            content: `Bonjour ${offer.authorName}, je souhaite échanger concernant votre offre (${offer.assetLabel} · ${offer.country}).`,
+            content: introText,
             sentAt: 'À l’instant',
           },
         ],
@@ -312,9 +397,6 @@ export default function App() {
         onSelectFavorites={handleOpenFavorites}
         currentUser={currentUser}
         unreadMessagesCount={unreadMessagesCount}
-        openDisputesCount={openDisputesCount}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -323,27 +405,44 @@ export default function App() {
           moduleTitle={moduleTitle}
           currentUser={currentUser}
           unreadMessagesCount={unreadMessagesCount}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onNavigate={handleNavigateModule}
+          onOpenHelp={handleOpenHelpInMenu}
           notifications={notifications}
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
         />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10 max-w-[1320px] w-full mx-auto space-y-5">
-          <DemoBanner compact />
+        <main
+          className={`flex-1 max-w-[1320px] w-full mx-auto ${
+            activeModule === 'dashboard'
+              ? 'px-3 sm:px-6 lg:px-8 py-2.5 sm:py-5 pb-[76px] lg:pb-10'
+              : 'px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10 space-y-5'
+          }`}
+        >
+          {activeModule !== 'dashboard' && <DemoBanner compact />}
+
+          {logoutBannerVisible && (
+            <div className="mb-3 p-3 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/40 text-xs text-[#5EEAD4] flex items-center justify-between gap-3">
+              <span>
+                Session de démonstration réinitialisée. Vous êtes revenu à l’accueil.
+              </span>
+              <button
+                type="button"
+                onClick={() => setLogoutBannerVisible(false)}
+                className="text-slate-300 hover:text-white font-medium cursor-pointer shrink-0"
+              >
+                Fermer
+              </button>
+            </div>
+          )}
 
           {activeModule === 'dashboard' && (
             <DashboardPage
-              currentUser={currentUser}
               offers={offers}
-              transactions={transactions}
-              notifications={notifications}
               favoriteOfferIds={favoriteOfferIds}
               onToggleFavorite={handleToggleFavorite}
               onNavigate={handleNavigateModule}
               onExploreWithMode={handleExploreWithMode}
-              onSelectTransaction={(txId) => setSelectedTxId(txId)}
               onSelectOffer={(offerId) => setSelectedOfferId(offerId)}
             />
           )}
@@ -351,6 +450,9 @@ export default function App() {
           {activeModule === 'marketplace' && (
             <MarketplacePage
               offers={offers}
+              transactions={transactions}
+              members={members}
+              currentUser={currentUser}
               favoriteOfferIds={favoriteOfferIds}
               favoritesOnly={favoritesMode}
               onSetFavoritesOnly={setFavoritesMode}
@@ -367,6 +469,7 @@ export default function App() {
             <PublishOfferPage
               currentUser={currentUser}
               onCreateOffer={handleCreateOffer}
+              onGoToMarketplace={() => handleNavigateModule('marketplace')}
               onGoToMyOffers={() => handleNavigateModule('my-offers')}
             />
           )}
@@ -389,10 +492,6 @@ export default function App() {
               onAddProof={handleAddProof}
               onConfirmReceipt={handleConfirmReceipt}
               onGrantEscrowConsent={handleGrantEscrowConsent}
-              onOpenDisputeFromTx={(tx) => {
-                setPreselectedDisputeTxRef(tx.reference);
-                handleNavigateModule('disputes');
-              }}
             />
           )}
 
@@ -405,40 +504,40 @@ export default function App() {
             />
           )}
 
-          {activeModule === 'profile' && (
-            <ProfileVerificationPage
-              profile={currentUser}
+          {activeModule === 'account' && (
+            <AccountPage
+              currentUser={currentUser}
+              transactions={transactions}
               onUpdateProfile={handleUpdateProfile}
+              onLogout={handleLogoutDemo}
+            />
+          )}
+
+          {activeModule === 'menu' && (
+            <MenuPage
+              myOffersCount={myOffersCount}
+              activeExchangesCount={activeExchangesCount}
+              favoritesCount={favoriteOfferIds.length}
+              unreadMessagesCount={unreadMessagesCount}
+              notifications={notifications}
+              preferredLanguage={currentUser.preferredLanguage}
+              appPreferences={appPreferences}
+              requestedSubView={menuRequestedSubView}
+              resetSignal={menuResetSignal}
+              onClearRequestedSubView={() => setMenuRequestedSubView(null)}
+              onMarkNotificationRead={handleMarkNotificationRead}
+              onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+              onUpdateLanguage={(lang) => handleUpdateProfile({ preferredLanguage: lang })}
+              onUpdateAppPreferences={(patch) =>
+                setAppPreferences((prev) => ({ ...prev, ...patch }))
+              }
+              onNavigate={handleNavigateModule}
+              onOpenFavorites={handleOpenFavorites}
             />
           )}
 
           {activeModule === 'intermediaries' && (
             <IntermediariesPage intermediaries={intermediaries} />
-          )}
-
-          {activeModule === 'disputes' && (
-            <DisputesPage
-              disputes={disputes}
-              transactions={transactions}
-              preselectedTxRef={preselectedDisputeTxRef}
-              onClearPreselectedTxRef={() => setPreselectedDisputeTxRef(null)}
-              onCreateDispute={handleCreateDispute}
-            />
-          )}
-
-          {activeModule === 'admin' && (
-            <AdminPage
-              members={members}
-              offers={offers}
-              transactions={transactions}
-              intermediaries={intermediaries}
-              disputes={disputes}
-              auditLogs={auditLogs}
-              settings={settings}
-              onVerifyMember={handleVerifyMember}
-              onToggleCustodyAuth={handleToggleCustodyAuth}
-              onUpdateSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
-            />
           )}
         </main>
 
@@ -448,15 +547,22 @@ export default function App() {
         </footer>
       </div>
 
+      <CorisBotWidget
+        offers={offers}
+        transactions={transactions}
+        onViewOffer={handleViewOfferFromBot}
+        onNavigate={handleNavigateModule}
+      />
+
       <MobileNav
         activeModule={activeModule}
         favoritesMode={favoritesMode}
-        favoritesCount={favoriteOfferIds.length}
+        myOffersCount={myOffersCount}
         onSelectHome={() => handleNavigateModule('dashboard')}
-        onSelectExplore={() => handleNavigateModule('marketplace')}
+        onSelectMarket={() => handleNavigateModule('marketplace')}
         onSelectPublish={() => handleNavigateModule('publish')}
-        onSelectFavorites={handleOpenFavorites}
-        onSelectProfile={() => handleNavigateModule('profile')}
+        onSelectMyOffers={() => handleNavigateModule('my-offers')}
+        onSelectMenu={() => handleNavigateModule('menu')}
       />
     </div>
   );

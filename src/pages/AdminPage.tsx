@@ -3,7 +3,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { CorisLogo } from '../components/brand/CorisLogo';
-import { formatNumber } from '../data/demoData';
+import { formatNumber, formatWantedOptionsSummary } from '../data/demoData';
 import {
   getDisputeStatusMeta,
   getOfferStatusMeta,
@@ -150,8 +150,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <thead>
                 <tr className="border-b border-white/10 bg-[#060E1F]/60 text-xs font-medium text-slate-400">
                   <th className="py-3 px-4">Auteur</th>
-                  <th className="py-3 px-4">Actif & Sens</th>
-                  <th className="py-3 px-4 text-right">Volume</th>
+                  <th className="py-3 px-4">Disponible</th>
+                  <th className="py-3 px-4">Recherché</th>
                   <th className="py-3 px-4">Mode</th>
                   <th className="py-3 px-4">Statut</th>
                 </tr>
@@ -165,14 +165,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <div className="font-medium text-white">{offer.authorName}</div>
                         <div className="text-xs text-slate-400">{offer.country}</div>
                       </td>
-                      <td className="py-3 px-4 text-xs">
-                        <span className="font-semibold text-white">
-                          {offer.side === 'sell' ? 'Vente' : 'Achat'} · {offer.assetLabel}
-                        </span>
+                      <td className="py-3 px-4 tabular-nums text-xs font-semibold text-[#2DD4BF]">
+                        {formatNumber(offer.available.amount)} {offer.available.displayLabel}
                       </td>
-                      <td className="py-3 px-4 text-right tabular-nums text-xs text-slate-200">
-                        {formatNumber(offer.amount)} ({formatNumber(offer.unitPrice)}{' '}
-                        {offer.settlementCurrency})
+                      <td className="py-3 px-4 tabular-nums text-xs font-semibold text-[#F2D785]">
+                        {formatWantedOptionsSummary(offer.wantedOptions)}
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-300">
                         {getTransactionModeLabel(offer.transactionMode)}

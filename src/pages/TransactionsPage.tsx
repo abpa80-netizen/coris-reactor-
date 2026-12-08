@@ -3,7 +3,6 @@ import {
   Check,
   Clock,
   FileText,
-  ShieldAlert,
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
@@ -24,7 +23,6 @@ interface TransactionsPageProps {
   onAddProof: (txId: string, proof: TransferProof) => void;
   onConfirmReceipt: (txId: string) => void;
   onGrantEscrowConsent: (txId: string) => void;
-  onOpenDisputeFromTx: (tx: Transaction) => void;
 }
 
 export const TransactionsPage: React.FC<TransactionsPageProps> = ({
@@ -33,7 +31,6 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   onAddProof,
   onConfirmReceipt,
   onGrantEscrowConsent,
-  onOpenDisputeFromTx,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | TransactionStatus>('all');
   const [activeTxId, setActiveTxId] = useState<string>(
@@ -98,19 +95,20 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Transactions</h1>
+          <h1 className="font-display text-2xl font-bold text-white">
+            Mes échanges et suivi de coordination
+          </h1>
           <p className="text-sm text-slate-300 mt-1">
-            Historique, timeline de progression, preuves déclaratives de transfert externe et confirmations mutuelles.
+            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme, étapes de coordination et confirmations mutuelles.
           </p>
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-[#0B1830] border border-white/10 rounded-xl overflow-x-auto max-w-full">
           {[
-            { id: 'all', label: 'Toutes' },
+            { id: 'all', label: 'Tous' },
             { id: 'awaiting_payment', label: 'En attente' },
             { id: 'proof_declared', label: 'Preuve déclarée' },
-            { id: 'completed', label: 'Terminées' },
-            { id: 'disputed', label: 'Litiges' },
+            { id: 'completed', label: 'Terminés' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -125,6 +123,27 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
               {tab.label}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="p-3.5 rounded-xl bg-[#0B1830] border border-white/12 tabular-nums">
+          <div className="text-[11px] text-slate-400">En cours</div>
+          <div className="font-display text-lg sm:text-xl font-bold text-[#2DD4BF] mt-0.5">
+            {transactions.filter((t) => t.status !== 'completed' && t.status !== 'cancelled').length}
+          </div>
+        </div>
+        <div className="p-3.5 rounded-xl bg-[#0B1830] border border-white/12 tabular-nums">
+          <div className="text-[11px] text-slate-400">Terminées</div>
+          <div className="font-display text-lg sm:text-xl font-bold text-emerald-300 mt-0.5">
+            {transactions.filter((t) => t.status === 'completed').length}
+          </div>
+        </div>
+        <div className="p-3.5 rounded-xl bg-[#0B1830] border border-white/12 tabular-nums">
+          <div className="text-[11px] text-slate-400">Total suivi</div>
+          <div className="font-display text-lg sm:text-xl font-bold text-white mt-0.5">
+            {transactions.length}
+          </div>
         </div>
       </div>
 
@@ -398,18 +417,8 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                 </div>
 
                 {/* Footer Actions */}
-                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-white/10">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<ShieldAlert className="w-4 h-4 text-red-400" />}
-                    onClick={() => onOpenDisputeFromTx(activeTx)}
-                    className="text-red-300 hover:bg-red-500/15 hover:text-red-200"
-                  >
-                    Signaler un problème / Ouvrir un litige
-                  </Button>
-
-                  {activeTx.status !== 'completed' && activeTx.status !== 'disputed' && (
+                {activeTx.status !== 'completed' && (
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                     <Button
                       variant="primary"
                       size="md"
@@ -418,8 +427,8 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                     >
                       Confirmer la réception
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </Card>
           </div>

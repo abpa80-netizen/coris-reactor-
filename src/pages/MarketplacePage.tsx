@@ -1,26 +1,48 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
-  SlidersHorizontal,
-  MessageSquare,
   ShieldCheck,
   ArrowRight,
-  MapPin,
   ArrowLeftRight,
   Heart,
+  Lock,
+  CheckCircle2,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { AssetVisualBadge } from '../components/offers/AssetVisualBadge';
 import { SUPPORTED_COUNTRIES, formatNumber } from '../data/demoData';
-import { getOfferImage } from '../utils/assetVisuals';
+import { getPartnerById, resolveLegVisual } from '../data/partnersCatalog';
 import { getTransactionModeLabel } from '../utils/statusHelpers';
-import type { AssetType, Offer, TransactionMode } from '../types/coris';
+import {
+  MARKETPLACE_PAGE_SIZE,
+  formatCompletedExchangesLabel,
+  getAssetFilterOptions,
+  getConfirmedCompletedExchangesCount,
+  queryMarketplaceOffers,
+  resolveAccessibleContactDisplay,
+  type DateRangeFilter,
+  type DateSortOrder,
+} from '../utils/marketplaceQuery';
+import type {
+  CryptoNetwork,
+  Offer,
+  OfferAssetLeg,
+  Transaction,
+  TransactionMode,
+  UserProfile,
+  WantedOption,
+} from '../types/coris';
 
 interface MarketplacePageProps {
   offers: Offer[];
+  transactions?: Transaction[];
+  members?: UserProfile[];
+  currentUser?: UserProfile;
   favoriteOfferIds: string[];
   favoritesOnly: boolean;
   onSetFavoritesOnly: (val: boolean) => void;
@@ -29,11 +51,89 @@ interface MarketplacePageProps {
   preselectedMode?: TransactionMode | null;
   onClearPreselectedOffer?: () => void;
   onClearPreselectedMode?: () => void;
-  onContactAuthor: (offer: Offer) => void;
+  onContactAuthor: (offer: Offer, selectedOption?: WantedOption) => void;
+}
+
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CR';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatAvailableZoneInfo(leg: OfferAssetLeg): {
+  assetName: string;
+  quantityLine: string;
+} {
+  const qty = formatNumber(leg.amount);
+  const availWord = leg.amount > 1 ? 'disponibles' : 'disponible';
+  const partner = getPartnerById(leg.partnerId);
+
+  if (leg.partnerId) {
+    const officialName = partner?.officialName || leg.displayLabel;
+    if (leg.confirmedSymbol) {
+      return {
+        assetName: officialName,
+        quantityLine: `${qty} ${leg.confirmedSymbol} ${availWord}`,
+      };
+    }
+    const unitWord = leg.amount > 1 ? 'unités' : 'unité';
+    return {
+      assetName: officialName,
+      quantityLine: `${qty} ${unitWord} ${availWord}`,
+    };
+  }
+
+  return {
+    assetName: leg.displayLabel,
+    quantityLine: `${qty} ${leg.displayLabel} ${availWord}`,
+  };
+}
+
+function getWantedCardAssetName(leg: OfferAssetLeg): string {
+  if (leg.partnerId) {
+    const partner = getPartnerById(leg.partnerId);
+    return partner?.officialName || leg.displayLabel;
+  }
+  return leg.displayLabel;
+}
+
+function formatLegDetailLabel(leg: OfferAssetLeg): {
+  quantityLine: string;
+  officialLine: string;
+} {
+  const qty = formatNumber(leg.amount);
+  const partner = getPartnerById(leg.partnerId);
+
+  if (leg.partnerId) {
+    const officialName = partner?.officialName || leg.displayLabel;
+    if (leg.confirmedSymbol) {
+      return {
+        quantityLine: `${qty} ${leg.confirmedSymbol}`,
+        officialLine:
+          officialName !== leg.confirmedSymbol
+            ? `${officialName} (${leg.confirmedSymbol})`
+            : officialName,
+      };
+    }
+    const unitWord = leg.amount > 1 ? 'unités' : 'unité';
+    return {
+      quantityLine: `${qty} ${unitWord}`,
+      officialLine: officialName,
+    };
+  }
+
+  return {
+    quantityLine: `${qty} ${leg.displayLabel}`,
+    officialLine: leg.network ? `${leg.unit} · Réseau ${leg.network}` : leg.displayLabel,
+  };
 }
 
 export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   offers,
+  transactions = [],
+  members = [],
+  currentUser,
   favoriteOfferIds,
   favoritesOnly,
   onSetFavoritesOnly,
@@ -45,114 +145,185 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   onContactAuthor,
 }) => {
   const [search, setSearch] = useState('');
+  const [availableAssetKey, setAvailableAssetKey] = useState('all');
+  const [wantedAssetKey, setWantedAssetKey] = useState('all');
   const [countryFilter, setCountryFilter] = useState('Tous les pays');
-  const [assetFilter, setAssetFilter] = useState<'all' | AssetType>('all');
-  const [modeFilter, setModeFilter] = useState<'all' | TransactionMode>(preselectedMode || 'all');
-  const [sideFilter, setSideFilter] = useState<'all' | 'buy' | 'sell'>('all');
-  const [minAmountFilter, setMinAmountFilter] = useState('');
+  const [modeFilter, setModeFilter] = useState<'all' | TransactionMode>(
+    preselectedMode || 'all'
+  );
+  const [networkFilter, setNetworkFilter] = useState<'all' | CryptoNetwork>('all');
+  const [dateRangeFilter, setDateRangeFilter] = useState<DateRangeFilter>('all');
+  const [sortOrder, setSortOrder] = useState<DateSortOrder>('newest');
+  const [visibleLimit, setVisibleLimit] = useState(MARKETPLACE_PAGE_SIZE);
+
   const [detailOffer, setDetailOffer] = useState<Offer | null>(null);
+  const [selectedOptionId, setSelectedOptionId] = useState<string>('');
+
+  const assetFilterOptions = useMemo(() => getAssetFilterOptions(), []);
 
   useEffect(() => {
     if (preselectedOfferId) {
       const found = offers.find((o) => o.id === preselectedOfferId);
-      if (found) setDetailOffer(found);
+      if (found) {
+        setDetailOffer(found);
+        setSelectedOptionId(found.wantedOptions[0]?.id || '');
+      }
     }
   }, [preselectedOfferId, offers]);
 
   useEffect(() => {
     if (preselectedMode) {
       setModeFilter(preselectedMode);
+      setVisibleLimit(MARKETPLACE_PAGE_SIZE);
       onClearPreselectedMode?.();
     }
   }, [preselectedMode, onClearPreselectedMode]);
 
-  const activeOffers = useMemo(
-    () => offers.filter((o) => o.status === 'active'),
-    [offers]
+  useEffect(() => {
+    setVisibleLimit(MARKETPLACE_PAGE_SIZE);
+  }, [
+    search,
+    availableAssetKey,
+    wantedAssetKey,
+    countryFilter,
+    modeFilter,
+    networkFilter,
+    dateRangeFilter,
+    sortOrder,
+    favoritesOnly,
+  ]);
+
+  const openOfferDetails = (offer: Offer) => {
+    setDetailOffer(offer);
+    setSelectedOptionId(offer.wantedOptions[0]?.id || '');
+  };
+
+  const closeOfferDetails = () => {
+    setDetailOffer(null);
+    onClearPreselectedOffer?.();
+  };
+
+  const { items: visibleOffers, totalCount, hasMore } = useMemo(
+    () =>
+      queryMarketplaceOffers(
+        offers,
+        {
+          search,
+          availableAssetKey,
+          wantedAssetKey,
+          country: countryFilter,
+          mode: modeFilter,
+          network: networkFilter,
+          dateRange: dateRangeFilter,
+          sortOrder,
+          favoritesOnly,
+          favoriteOfferIds,
+        },
+        visibleLimit
+      ),
+    [
+      offers,
+      search,
+      availableAssetKey,
+      wantedAssetKey,
+      countryFilter,
+      modeFilter,
+      networkFilter,
+      dateRangeFilter,
+      sortOrder,
+      favoritesOnly,
+      favoriteOfferIds,
+      visibleLimit,
+    ]
   );
 
-  const filteredOffers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const minAmt = Number(minAmountFilter);
-    return activeOffers.filter((offer) => {
-      if (favoritesOnly && !favoriteOfferIds.includes(offer.id)) return false;
-      if (countryFilter !== 'Tous les pays' && offer.country !== countryFilter) return false;
-      if (assetFilter !== 'all' && offer.assetType !== assetFilter) return false;
-      if (modeFilter !== 'all' && offer.transactionMode !== modeFilter) return false;
-      if (sideFilter !== 'all' && offer.side !== sideFilter) return false;
-      if (minAmountFilter && !Number.isNaN(minAmt) && offer.maxAmount < minAmt) return false;
-      if (q) {
-        const haystack = [
-          offer.authorName,
-          offer.country,
-          offer.assetLabel,
-          offer.settlementCurrency,
-          ...offer.paymentMethods,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [
-    activeOffers,
-    favoritesOnly,
-    favoriteOfferIds,
-    search,
-    countryFilter,
-    assetFilter,
-    modeFilter,
-    sideFilter,
-    minAmountFilter,
-  ]);
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    availableAssetKey !== 'all' ||
+    wantedAssetKey !== 'all' ||
+    countryFilter !== 'Tous les pays' ||
+    modeFilter !== 'all' ||
+    networkFilter !== 'all' ||
+    dateRangeFilter !== 'all' ||
+    sortOrder !== 'newest' ||
+    favoritesOnly;
 
   const resetFilters = () => {
     setSearch('');
+    setAvailableAssetKey('all');
+    setWantedAssetKey('all');
     setCountryFilter('Tous les pays');
-    setAssetFilter('all');
     setModeFilter('all');
-    setSideFilter('all');
-    setMinAmountFilter('');
+    setNetworkFilter('all');
+    setDateRangeFilter('all');
+    setSortOrder('newest');
+    setVisibleLimit(MARKETPLACE_PAGE_SIZE);
     onSetFavoritesOnly(false);
   };
 
+  const selectedOption =
+    detailOffer?.wantedOptions.find((o) => o.id === selectedOptionId) ||
+    detailOffer?.wantedOptions[0];
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Header + Search Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">
-            {favoritesOnly ? 'Mes offres favorites' : 'Marché P2P'}
-          </h1>
-          <p className="text-sm text-slate-300 mt-1">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-2xl font-bold text-white">
+              {favoritesOnly ? 'Mes offres favorites' : 'Marché P2P'}
+            </h1>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0B1830] border border-[#2DD4BF]/35 text-xs font-semibold text-[#5EEAD4] tabular-nums">
+              {totalCount} annonce{totalCount > 1 ? 's' : ''} disponible{totalCount > 1 ? 's' : ''}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-300 mt-1">
             {favoritesOnly
-              ? 'Retrouvez les annonces Reactor, MLC et devises externes enregistrées en favoris.'
-              : 'Consultez les offres publiées par les membres pour les unités Reactor, MLC et devises externes.'}
+              ? 'Annonces P2P enregistrées dans vos favoris.'
+              : 'Repérez l’actif disponible et les actifs recherchés, puis ouvrez une annonce pour voir toutes les options.'}
           </p>
         </div>
-        <div className="text-xs font-medium text-[#5EEAD4] tabular-nums">
-          {filteredOffers.length} offre(s) active(s) affichée(s)
+
+        <div className="w-full lg:w-[380px] relative">
+          <Search
+            className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Rechercher une annonce P2P"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Partenaire, actif, symbole, membre ou pays..."
+            className="w-full h-11 pl-10 pr-3.5 text-sm bg-[#060E1F] text-white placeholder:text-slate-400 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
+          />
         </div>
       </div>
 
-      {/* Filters bar */}
-      <Card>
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <div className="inline-flex items-center gap-1 p-1 bg-[#060E1F] border border-white/10 rounded-xl flex-1 sm:flex-initial">
-                {(['all', 'sell', 'buy'] as const).map((side) => (
+      {/* Compact Horizontal Filters Bar */}
+      <Card noPadding className="border-white/15 p-3.5 sm:p-4">
+        <div className="space-y-3">
+          {/* Row 1: Mode quick tabs, Favorites toggle, Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="inline-flex items-center gap-1 p-1 bg-[#060E1F] border border-white/10 rounded-xl">
+                {(['all', 'p2p_direct', 'escrow_optional'] as const).map((mode) => (
                   <button
-                    key={side}
+                    key={mode}
                     type="button"
-                    onClick={() => setSideFilter(side)}
-                    className={`flex-1 sm:flex-initial min-h-[36px] px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                      sideFilter === side
+                    onClick={() => setModeFilter(mode)}
+                    className={`min-h-[34px] px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      modeFilter === mode
                         ? 'bg-[#2DD4BF] text-[#061022] font-semibold'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    {side === 'all' ? 'Toutes' : side === 'sell' ? 'Ventes' : 'Achats'}
+                    {mode === 'all'
+                      ? 'Tous les modes'
+                      : mode === 'p2p_direct'
+                        ? 'P2P direct'
+                        : 'Séquestre facultatif'}
                   </button>
                 ))}
               </div>
@@ -160,7 +331,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               <button
                 type="button"
                 onClick={() => onSetFavoritesOnly(!favoritesOnly)}
-                className={`min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   favoritesOnly
                     ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F2D785]'
                     : 'bg-[#060E1F] border-white/15 text-slate-300 hover:text-white'
@@ -171,346 +342,628 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               </button>
             </div>
 
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              Réinitialiser les filtres
-            </Button>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onClick={resetFilters}
+              >
+                Réinitialiser
+              </Button>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="lg:col-span-2 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Rechercher membre, mode de paiement, devise..."
-                className="w-full h-11 sm:h-10 pl-9 pr-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-400 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
-              />
+          {modeFilter !== 'all' && (
+            <div
+              data-testid="active-mode-banner"
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#060E1F] border border-[#D4AF37]/35 text-xs"
+            >
+              <span className="text-slate-200">
+                Filtre actif :{' '}
+                <strong className="text-[#F2D785]">
+                  {modeFilter === 'escrow_optional'
+                    ? 'Séquestre facultatif'
+                    : 'P2P direct'}
+                </strong>{' '}
+                <span className="text-slate-400">
+                  {modeFilter === 'escrow_optional'
+                    ? '(accord des parties et intermédiaire habilité requis)'
+                    : '(mise en relation directe entre membres)'}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setModeFilter('all')}
+                className="font-semibold text-[#2DD4BF] hover:text-white cursor-pointer whitespace-nowrap"
+              >
+                Revenir à « Tous les modes »
+              </button>
+            </div>
+          )}
+
+          {/* Row 2: Horizontal compact selects */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <div className="min-w-0">
+              <label htmlFor="filter-available-asset" className="sr-only">
+                Actif disponible
+              </label>
+              <select
+                id="filter-available-asset"
+                aria-label="Actif disponible"
+                value={availableAssetKey}
+                onChange={(e) => setAvailableAssetKey(e.target.value)}
+                className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg focus:outline-none focus:border-[#2DD4BF] truncate"
+              >
+                <option value="all">Disponible : Tous</option>
+                {assetFilterOptions.map((opt) => (
+                  <option key={`avail-${opt.value}`} value={opt.value}>
+                    Disp. : {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <select
-              aria-label="Filtrer par pays"
-              value={countryFilter}
-              onChange={(e) => setCountryFilter(e.target.value)}
-              className="h-11 sm:h-10 px-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
-            >
-              {SUPPORTED_COUNTRIES.map((country) => (
-                <option key={country} value={country}>
-                  {country}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filtrer par type d'actif"
-              value={assetFilter}
-              onChange={(e) => setAssetFilter(e.target.value as 'all' | AssetType)}
-              className="h-11 sm:h-10 px-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
-            >
-              <option value="all">Tous les actifs</option>
-              <option value="Reactor">Reactor</option>
-              <option value="MLC">MLC</option>
-              <option value="Devise externe">Devise externe</option>
-            </select>
-
-            <select
-              aria-label="Filtrer par mode d'échange"
-              value={modeFilter}
-              onChange={(e) => setModeFilter(e.target.value as 'all' | TransactionMode)}
-              className="h-11 sm:h-10 px-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
-            >
-              <option value="all">Tous modes</option>
-              <option value="p2p_direct">P2P direct</option>
-              <option value="escrow_optional">Séquestre facultatif</option>
-            </select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <div className="flex items-center gap-2 text-xs text-slate-300">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#2DD4BF]" aria-hidden="true" />
-              <span>Montant minimal souhaité :</span>
+            <div className="min-w-0">
+              <label htmlFor="filter-wanted-asset" className="sr-only">
+                Actif recherché
+              </label>
+              <select
+                id="filter-wanted-asset"
+                aria-label="Actif recherché"
+                value={wantedAssetKey}
+                onChange={(e) => setWantedAssetKey(e.target.value)}
+                className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg focus:outline-none focus:border-[#2DD4BF] truncate"
+              >
+                <option value="all">Recherché : Tous</option>
+                {assetFilterOptions.map((opt) => (
+                  <option key={`want-${opt.value}`} value={opt.value}>
+                    Rech. : {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
-            <input
-              type="number"
-              min={0}
-              value={minAmountFilter}
-              onChange={(e) => setMinAmountFilter(e.target.value)}
-              placeholder="Ex. 500"
-              className="w-36 h-10 sm:h-9 px-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl tabular-nums focus:outline-none focus:border-[#2DD4BF]"
-            />
+
+            <div className="min-w-0">
+              <label htmlFor="filter-country" className="sr-only">
+                Pays
+              </label>
+              <select
+                id="filter-country"
+                aria-label="Filtrer par pays"
+                value={countryFilter}
+                onChange={(e) => setCountryFilter(e.target.value)}
+                className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg focus:outline-none focus:border-[#2DD4BF] truncate"
+              >
+                {SUPPORTED_COUNTRIES.map((country) => (
+                  <option key={country} value={country}>
+                    {country}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="min-w-0">
+              <label htmlFor="filter-network" className="sr-only">
+                Réseau blockchain
+              </label>
+              <select
+                id="filter-network"
+                aria-label="Réseau blockchain"
+                value={networkFilter}
+                onChange={(e) =>
+                  setNetworkFilter(e.target.value as 'all' | CryptoNetwork)
+                }
+                className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg focus:outline-none focus:border-[#2DD4BF] truncate"
+              >
+                <option value="all">Réseau : Tous</option>
+                <option value="TRC20">TRC20</option>
+                <option value="BEP20">BEP20</option>
+              </select>
+            </div>
+
+            <div className="min-w-0">
+              <label htmlFor="filter-date" className="sr-only">
+                Date de publication
+              </label>
+              <select
+                id="filter-date"
+                aria-label="Date de publication"
+                value={dateRangeFilter}
+                onChange={(e) =>
+                  setDateRangeFilter(e.target.value as DateRangeFilter)
+                }
+                className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg focus:outline-none focus:border-[#2DD4BF] truncate"
+              >
+                <option value="all">Date : Toutes</option>
+                <option value="today">Aujourd’hui</option>
+                <option value="7d">7 derniers jours</option>
+                <option value="30d">30 derniers jours</option>
+              </select>
+            </div>
+
+            <div className="min-w-0">
+              <label htmlFor="filter-sort" className="sr-only">
+                Ordre de tri
+              </label>
+              <select
+                id="filter-sort"
+                aria-label="Trier par date"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as DateSortOrder)}
+                className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg focus:outline-none focus:border-[#2DD4BF] truncate"
+              >
+                <option value="newest">Plus récentes</option>
+                <option value="oldest">Plus anciennes</option>
+              </select>
+            </div>
           </div>
         </div>
       </Card>
 
-      {/* Offer Cards */}
-      {filteredOffers.length === 0 ? (
+      {/* Offer Cards Grid */}
+      {totalCount === 0 ? (
         <EmptyState
           title={
             favoritesOnly
-              ? 'Aucune offre enregistrée en favoris'
-              : 'Aucune offre ne correspond à vos critères'
+              ? 'Aucune annonce enregistrée en favoris'
+              : 'Aucune annonce ne correspond à vos critères'
           }
           description={
             favoritesOnly
-              ? 'Cliquez sur l’icône cœur d’une annonce du marché P2P pour la retrouver rapidement ici.'
-              : 'Modifiez les filtres de pays, d’actif ou de montant pour afficher d’autres propositions d’échange.'
+              ? 'Appuyez sur le cœur d’une annonce du Marché P2P pour la retrouver ici.'
+              : 'Ajustez vos filtres ou réinitialisez la recherche pour explorer toutes les annonces actives.'
           }
           action={
             <Button variant="primary" size="sm" onClick={resetFilters}>
-              Afficher toutes les offres
+              Réinitialiser les filtres
             </Button>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-          {filteredOffers.map((offer) => {
-            const isFav = favoriteOfferIds.includes(offer.id);
-            return (
-              <article
-                key={offer.id}
-                className="bg-gradient-to-b from-[#0D1E3C] to-[#081327] border border-[#D4AF37]/30 hover:border-[#2DD4BF]/55 rounded-2xl overflow-hidden shadow-lg shadow-black/25 flex flex-col justify-between transition-all duration-200"
-              >
-                <div>
-                  {/* Visual Banner Strip */}
-                  <div className="relative h-36 w-full overflow-hidden bg-[#060E1F]">
-                    <img
-                      src={getOfferImage(offer.assetType)}
-                      alt={`Corridor ${offer.assetLabel}`}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#081327] via-[#081327]/35 to-black/25"
-                    />
-                    <div className="absolute top-3 left-3 flex items-center gap-2">
-                      <StatusBadge
-                        tone={offer.side === 'sell' ? 'navy' : 'gold'}
-                        label={offer.side === 'sell' ? 'Offre de vente' : 'Offre d’achat'}
-                        showIcon={false}
-                      />
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {visibleOffers.map((offer) => {
+              const isFav = favoriteOfferIds.includes(offer.id);
+              const optionCount = offer.wantedOptions.length;
+              const displayedWanted = offer.wantedOptions.slice(0, 2);
+              const extraWantedCount = Math.max(0, optionCount - 2);
+              const availableZone = formatAvailableZoneInfo(offer.available);
+              const availableVisual = resolveLegVisual(offer.available);
+              const completedCount = getConfirmedCompletedExchangesCount(
+                offer.authorName,
+                transactions
+              );
+              const completedLabel = formatCompletedExchangesLabel(completedCount);
+
+              return (
+                <article
+                  key={offer.id}
+                  data-testid={`offer-card-${offer.id}`}
+                  onClick={() => openOfferDetails(offer)}
+                  className="bg-gradient-to-b from-[#0D1E3C] to-[#081327] border border-[#D4AF37]/30 hover:border-[#2DD4BF]/65 rounded-2xl p-4 shadow-lg shadow-black/25 flex flex-col justify-between gap-3 transition-colors duration-150 cursor-pointer"
+                >
+                  {/* 1. Member Header + Real Completed Exchanges Count */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-9 h-9 rounded-full bg-gradient-to-br from-[#163160] to-[#0A162D] border border-[#D4AF37]/45 flex items-center justify-center font-display text-xs font-bold text-[#F2D785] shrink-0"
+                        aria-hidden="true"
+                      >
+                        {getInitials(offer.authorName)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-white leading-snug flex flex-wrap items-baseline gap-x-1.5">
+                          <span>{offer.authorName}</span>
+                          <span
+                            data-testid={`completed-count-${offer.id}`}
+                            className="text-xs font-medium text-[#5EEAD4] tabular-nums whitespace-nowrap"
+                          >
+                            · {completedLabel}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-300 truncate mt-0.5">
+                          {offer.country}
+                        </div>
+                      </div>
                     </div>
+
                     <button
                       type="button"
-                      onClick={() => onToggleFavorite(offer.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite(offer.id);
+                      }}
                       aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                      className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center border transition-colors shrink-0 cursor-pointer ${
                         isFav
                           ? 'bg-[#D4AF37] border-[#F2D785] text-[#061022]'
-                          : 'bg-[#060E1F]/80 border-white/25 text-white hover:border-[#2DD4BF]'
+                          : 'bg-[#060E1F]/80 border-white/15 text-slate-300 hover:text-white hover:border-[#2DD4BF]'
                       }`}
                     >
-                      <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
+                      <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
                     </button>
                   </div>
 
-                  <div className="p-5 space-y-4">
-                    {/* Title & Metadata */}
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                        <span className="inline-flex items-center gap-1 font-medium text-white">
-                          <MapPin className="w-3.5 h-3.5 text-[#2DD4BF]" aria-hidden="true" />
-                          {offer.country}
+                  {/* 2. Strict Horizontal 3-Part Layout: Left (40% Available) | Center (12% Arrow) | Right (48% Wanted) */}
+                  <div className="rounded-xl bg-[#060E1F]/90 border border-white/12 p-2.5 sm:p-3.5">
+                    <div className="grid grid-cols-[40%_12%_48%] items-stretch">
+                      {/* LEFT: ACTIF DISPONIBLE */}
+                      <div
+                        data-testid={`zone-available-${offer.id}`}
+                        className="flex flex-col items-center justify-start text-center min-w-0 pr-1"
+                      >
+                        <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#5EEAD4] mb-2 leading-none">
+                          Actif disponible
                         </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{offer.assetType}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums text-slate-400">{offer.createdAt}</span>
-                      </div>
-                      <h2 className="font-display text-lg sm:text-xl font-bold text-white mt-1.5">
-                        {offer.assetLabel}
-                      </h2>
-                    </div>
-
-                    {/* Financial Block */}
-                    <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#060E1F]/80 border border-white/10 tabular-nums">
-                      <div>
-                        <div className="text-[11px] font-medium text-slate-400">
-                          Montant disponible
+                        <AssetVisualBadge {...availableVisual} size="market-available" />
+                        <div className="mt-1.5 w-full min-w-0 space-y-0.5">
+                          <div className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wide leading-tight truncate">
+                            {availableZone.assetName}
+                          </div>
+                          <div className="font-display text-[11.5px] sm:text-sm font-bold text-[#2DD4BF] tabular-nums leading-tight">
+                            {availableZone.quantityLine}
+                          </div>
                         </div>
-                        <div className="font-display text-base sm:text-lg font-bold text-white mt-0.5">
-                          {formatNumber(offer.amount)}
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          Limites : {formatNumber(offer.minAmount)} – {formatNumber(offer.maxAmount)}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-[11px] font-medium text-slate-400">
-                          Prix proposé
-                        </div>
-                        <div className="font-display text-base sm:text-lg font-bold text-[#2DD4BF] mt-0.5">
-                          {formatNumber(offer.unitPrice)} {offer.settlementCurrency}
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          Contrepartie : {offer.settlementCurrency}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Mode & Payment Channels */}
-                    <div className="space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">Mode de transaction</span>
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#F2D785]">
-                          {offer.transactionMode === 'escrow_optional' ? (
-                            <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
-                          ) : (
-                            <ArrowLeftRight className="w-3.5 h-3.5 text-[#2DD4BF]" aria-hidden="true" />
-                          )}
-                          {getTransactionModeLabel(offer.transactionMode)}
-                        </span>
                       </div>
 
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="text-slate-400 shrink-0">Règlement externe</span>
-                        <span className="font-medium text-slate-200 text-right">
-                          {offer.paymentMethods.join(' · ')}
+                      {/* CENTER: FLÈCHE D'ÉCHANGE */}
+                      <div
+                        data-testid={`zone-arrow-${offer.id}`}
+                        className="flex items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#0D1E3C] border border-[#D4AF37]/45 flex items-center justify-center text-[#F2D785] shadow-md shrink-0">
+                          <ArrowLeftRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        </div>
+                      </div>
+
+                      {/* RIGHT: ACTIFS RECHERCHÉS (max 2 logos côte à côte + '+N autre(s)') */}
+                      <div
+                        data-testid={`zone-wanted-${offer.id}`}
+                        className="flex flex-col items-center justify-start text-center min-w-0 pl-1"
+                      >
+                        <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#F2D785] mb-2 leading-none">
+                          Actifs recherchés
                         </span>
+
+                        <div
+                          className={`w-full ${
+                            displayedWanted.length === 1
+                              ? 'flex justify-center'
+                              : 'grid grid-cols-2 gap-1.5 sm:gap-2 items-start'
+                          }`}
+                        >
+                          {displayedWanted.map((opt) => (
+                            <div
+                              key={opt.id}
+                              data-testid={`wanted-logo-${offer.id}-${opt.id}`}
+                              className="flex flex-col items-center gap-1 min-w-0 w-full"
+                            >
+                              <AssetVisualBadge
+                                {...resolveLegVisual(opt)}
+                                size="market-wanted"
+                              />
+                              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-200 text-center leading-tight w-full truncate">
+                                {getWantedCardAssetName(opt)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {extraWantedCount > 0 && (
+                          <div
+                            data-testid={`wanted-extra-${offer.id}`}
+                            className="mt-1.5 inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-[#102344] border border-[#D4AF37]/45 text-[10.5px] sm:text-xs font-bold text-[#F2D785] whitespace-nowrap"
+                          >
+                            +{extraWantedCount} autre{extraWantedCount > 1 ? 's' : ''}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Footer */}
-                <div className="px-5 pb-5 pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs text-slate-300 flex items-center gap-1.5">
-                    <span className="font-semibold text-white">{offer.authorName}</span>
-                    {offer.authorVerified && (
-                      <ShieldCheck
-                        className="w-3.5 h-3.5 text-emerald-400"
-                        aria-label="Membre vérifié"
-                      />
-                    )}
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums text-slate-400">{offer.authorCompletedCount} échanges</span>
-                  </div>
+                  {/* 3. Footer: Mode + CTA */}
+                  <div className="space-y-2.5 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-300 truncate">
+                        {optionCount} possibilité{optionCount > 1 ? 's' : ''} · {offer.country}
+                      </span>
+                      <span
+                        className={`font-semibold shrink-0 ${
+                          offer.transactionMode === 'escrow_optional'
+                            ? 'text-[#F2D785]'
+                            : 'text-[#5EEAD4]'
+                        }`}
+                      >
+                        {getTransactionModeLabel(offer.transactionMode)}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setDetailOffer(offer)}
-                      className="flex-1 sm:flex-initial"
-                    >
-                      Consulter
-                    </Button>
                     <Button
                       variant="primary"
                       size="sm"
-                      icon={<MessageSquare className="w-3.5 h-3.5" />}
-                      onClick={() => onContactAuthor(offer)}
-                      className="flex-1 sm:flex-initial"
+                      className="w-full"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openOfferDetails(offer);
+                      }}
                     >
-                      Contacter
+                      Voir l’annonce
                     </Button>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Progressive Pagination */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-slate-300 tabular-nums">
+              Affichage de {visibleOffers.length} sur {totalCount} annonce{totalCount > 1 ? 's' : ''}
+            </p>
+            {hasMore && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  setVisibleLimit((prev) => prev + MARKETPLACE_PAGE_SIZE)
+                }
+              >
+                Charger plus ({totalCount - visibleOffers.length} restante
+                {totalCount - visibleOffers.length > 1 ? 's' : ''})
+              </Button>
+            )}
+          </div>
+        </>
       )}
 
-      {/* Detail Modal */}
+      {/* Detailed Listing Modal */}
       <Modal
         open={Boolean(detailOffer)}
-        onClose={() => {
-          setDetailOffer(null);
-          onClearPreselectedOffer?.();
-        }}
+        onClose={closeOfferDetails}
         title={
           detailOffer
-            ? `${detailOffer.side === 'sell' ? 'Offre de vente' : 'Offre d’achat'} · ${detailOffer.assetLabel}`
+            ? `Annonce ${detailOffer.id.toUpperCase()} · ${formatAvailableZoneInfo(detailOffer.available).assetName}`
             : ''
         }
         subtitle={
           detailOffer
-            ? `Publiée par ${detailOffer.authorName} (${detailOffer.country})`
+            ? `Publiée le ${detailOffer.createdAt} · ${detailOffer.country}`
             : undefined
         }
         footer={
           detailOffer && (
             <>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setDetailOffer(null);
-                  onClearPreselectedOffer?.();
-                }}
-              >
+              <Button variant="secondary" onClick={closeOfferDetails}>
                 Fermer
               </Button>
               <Button
                 variant="primary"
                 icon={<ArrowRight className="w-4 h-4" />}
                 onClick={() => {
-                  const chosen = detailOffer;
-                  setDetailOffer(null);
-                  onClearPreselectedOffer?.();
-                  onContactAuthor(chosen);
+                  const chosenOffer = detailOffer;
+                  const chosenOption = selectedOption;
+                  closeOfferDetails();
+                  onContactAuthor(chosenOffer, chosenOption);
                 }}
               >
-                Contacter {detailOffer.authorName}
+                Contacter le membre
               </Button>
             </>
           )
         }
       >
-        {detailOffer && (
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-[#060E1F] border border-white/10">
-              <div>
-                <div className="text-xs text-slate-400">Volume disponible</div>
-                <div className="font-display font-bold text-white tabular-nums mt-0.5">
-                  {formatNumber(detailOffer.amount)} {detailOffer.assetType}
+        {detailOffer && (() => {
+          const availDetail = formatLegDetailLabel(detailOffer.available);
+          const availZone = formatAvailableZoneInfo(detailOffer.available);
+          const detailCompletedCount = getConfirmedCompletedExchangesCount(
+            detailOffer.authorName,
+            transactions
+          );
+          const detailCompletedLabel = formatCompletedExchangesLabel(detailCompletedCount);
+          const accessibleContact = resolveAccessibleContactDisplay(
+            detailOffer,
+            members,
+            currentUser
+          );
+
+          return (
+            <div className="space-y-4 text-sm">
+              {/* Member Identity + Real Completed Count & Verification Status */}
+              <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="w-10 h-10 rounded-full bg-gradient-to-br from-[#163160] to-[#0A162D] border border-[#D4AF37]/50 flex items-center justify-center font-display text-xs font-bold text-[#F2D785] shrink-0"
+                    aria-hidden="true"
+                  >
+                    {getInitials(detailOffer.authorName)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white">
+                      {detailOffer.authorName} ·{' '}
+                      <span className="text-[#5EEAD4] font-medium tabular-nums">
+                        {detailCompletedLabel}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-300 mt-0.5">
+                      {detailOffer.country}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
+                  {detailOffer.authorVerified ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      Membre vérifié (KYC)
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200">
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                      Vérification en attente
+                    </span>
+                  )}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-400">Tarif unitaire</div>
-                <div className="font-display font-bold text-[#2DD4BF] tabular-nums mt-0.5">
-                  {formatNumber(detailOffer.unitPrice)} {detailOffer.settlementCurrency}
+
+              {/* Available Asset */}
+              <div className="p-4 rounded-xl bg-[#060E1F] border border-[#2DD4BF]/35 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <AssetVisualBadge
+                    {...resolveLegVisual(detailOffer.available)}
+                    size="market-wanted"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                      Actif disponible
+                    </div>
+                    <div className="font-display text-lg font-bold text-[#2DD4BF] tabular-nums mt-0.5">
+                      {availZone.quantityLine}
+                    </div>
+                    <div className="text-xs text-slate-200">
+                      {availDetail.officialLine}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-[11px] text-slate-400">Mode d’échange</div>
+                  <div className="font-semibold text-[#F2D785] mt-0.5">
+                    {getTransactionModeLabel(detailOffer.transactionMode)}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-400">Mode d’échange</div>
-                <div className="font-medium text-[#F2D785] mt-0.5">
-                  {getTransactionModeLabel(detailOffer.transactionMode)}
+
+              {/* ALL Wanted Options Listed Separately */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                    Possibilités recherchées en échange
+                  </div>
+                  <span className="text-xs text-[#F2D785] font-medium">
+                    {detailOffer.wantedOptions.length} option
+                    {detailOffer.wantedOptions.length > 1 ? 's' : ''} indépendante
+                    {detailOffer.wantedOptions.length > 1 ? 's' : ''}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {detailOffer.wantedOptions.map((opt, idx) => {
+                    const isSelected = selectedOption?.id === opt.id;
+                    const optDetail = formatLegDetailLabel(opt);
+                    return (
+                      <React.Fragment key={opt.id}>
+                        {idx > 0 && (
+                          <div className="flex items-center gap-2 py-0.5">
+                            <div className="h-px flex-1 bg-white/10" />
+                            <span className="text-[11px] font-bold tracking-wider text-[#F2D785] px-2">
+                              OU
+                            </span>
+                            <div className="h-px flex-1 bg-white/10" />
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOptionId(opt.id)}
+                          className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#2DD4BF]/14 border-[#2DD4BF] text-white'
+                              : 'bg-[#060E1F]/80 border-white/15 text-slate-200 hover:border-white/35'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                                isSelected
+                                  ? 'border-[#2DD4BF] bg-[#2DD4BF] text-[#061022]'
+                                  : 'border-white/30'
+                              }`}
+                            >
+                              {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
+                            </span>
+                            <AssetVisualBadge
+                              {...resolveLegVisual(opt)}
+                              size="market-wanted"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[11px] text-slate-400 font-medium">
+                                Option {idx + 1}
+                              </div>
+                              <div className="font-semibold text-[#F2D785] tabular-nums">
+                                {optDetail.quantityLine}
+                              </div>
+                              <div className="text-xs text-slate-200 truncate">
+                                {optDetail.officialLine}
+                              </div>
+                            </div>
+                          </div>
+
+                          {opt.network && (
+                            <span className="px-2 py-0.5 rounded-md bg-[#0B1830] border border-[#2DD4BF]/40 text-[11px] font-mono font-semibold text-[#5EEAD4] shrink-0">
+                              {opt.network}
+                            </span>
+                          )}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-400">Limites</div>
-                <div className="font-medium text-white tabular-nums mt-0.5">
-                  {formatNumber(detailOffer.minAmount)} à {formatNumber(detailOffer.maxAmount)}
+
+              {/* Transfer Methods & Privacy-Aware Contact */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#060E1F] border border-white/10">
+                  <div className="text-slate-400 font-medium mb-1">
+                    Méthodes de transfert sélectionnées
+                  </div>
+                  <div className="text-white font-medium">
+                    {detailOffer.paymentMethods.join(' · ')}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#060E1F] border border-white/10 flex items-start gap-2">
+                  <Lock className="w-4 h-4 text-[#E6C776] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white">
+                      Coordonnées accessibles
+                    </div>
+                    <div className="text-[#5EEAD4] mt-0.5 break-words">
+                      {accessibleContact}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div>
-              <div className="text-xs font-medium text-slate-400 mb-1">Modes de paiement externes</div>
-              <div className="text-sm text-white font-medium">
-                {detailOffer.paymentMethods.join(' · ')}
+              {/* Terms, Country, Mode, Publication Date, Reference */}
+              <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10 space-y-2">
+                <div className="text-xs font-medium text-slate-400">
+                  Conditions complémentaires
+                </div>
+                <p className="text-sm text-slate-200 leading-relaxed">{detailOffer.terms}</p>
+                <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                  <span>
+                    {detailOffer.country} · {getTransactionModeLabel(detailOffer.transactionMode)}
+                  </span>
+                  <span>Publiée le {detailOffer.createdAt}</span>
+                  <span className="font-mono">Réf. {detailOffer.id.toUpperCase()}</span>
+                </div>
+              </div>
+
+              {detailOffer.transactionMode === 'escrow_optional' && (
+                <div className="p-3.5 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 text-xs text-slate-200 leading-relaxed">
+                  <strong className="text-[#F2D785]">Séquestre facultatif :</strong>{' '}
+                  {detailOffer.escrowOptionalNote ||
+                    'Requiert l’accord explicite des deux membres avant activation et l’intervention d’un intermédiaire légalement habilité dans le pays.'}
+                </div>
+              )}
+
+              <div className="p-3 rounded-xl bg-[#060E1F] border border-white/10 text-xs text-slate-300 leading-relaxed">
+                Rappel : l’accord final se fait entre les membres, hors plateforme. CORIS REACTOR ne détient ni ne transfère automatiquement les fonds.
               </div>
             </div>
-
-            <div>
-              <div className="text-xs font-medium text-slate-400 mb-1">Conditions de l’auteur</div>
-              <p className="text-sm text-slate-200 leading-relaxed">{detailOffer.terms}</p>
-            </div>
-
-            {detailOffer.transactionMode === 'escrow_optional' && (
-              <div className="p-3.5 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 text-xs text-slate-200 leading-relaxed">
-                <strong className="text-[#F2D785]">Séquestre facultatif :</strong>{' '}
-                {detailOffer.escrowOptionalNote ||
-                  'Requiert l’accord explicite du vendeur avant activation et l’intervention d’un intermédiaire légalement habilité dans le pays.'}
-              </div>
-            )}
-
-            <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10 text-xs text-slate-300 leading-relaxed">
-              Rappel : les transferts financiers s’effectuent en dehors de CORIS REACTOR. La plateforme coordonne uniquement les échanges et les preuves déclaratives entre membres.
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

@@ -5,7 +5,7 @@ import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
 import { getVerificationMeta } from '../utils/statusHelpers';
-import type { LanguageCode, UserProfile } from '../types/coris';
+import type { ContactPrivacy, LanguageCode, UserProfile } from '../types/coris';
 
 interface ProfileVerificationPageProps {
   profile: UserProfile;
@@ -27,6 +27,9 @@ export const ProfileVerificationPage: React.FC<ProfileVerificationPageProps> = (
   const [preferredLanguage, setPreferredLanguage] = useState<LanguageCode>(
     profile.preferredLanguage
   );
+  const [contactPrivacy, setContactPrivacy] = useState<ContactPrivacy>(
+    profile.contactPrivacy
+  );
   const [savedToast, setSavedToast] = useState(false);
 
   const verificationMeta = getVerificationMeta(profile.verificationStatus);
@@ -40,6 +43,7 @@ export const ProfileVerificationPage: React.FC<ProfileVerificationPageProps> = (
       city: city.trim() || profile.city,
       bio,
       preferredLanguage,
+      contactPrivacy,
     });
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 3000);
@@ -144,6 +148,25 @@ export const ProfileVerificationPage: React.FC<ProfileVerificationPageProps> = (
                   className={inputCls}
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Confidentialité des coordonnées sur les annonces publiées
+              </label>
+              <select
+                value={contactPrivacy}
+                onChange={(e) => setContactPrivacy(e.target.value as ContactPrivacy)}
+                className={inputCls}
+              >
+                <option value="internal_only">Messagerie interne CORIS uniquement</option>
+                <option value="verified_members">
+                  Messagerie interne · Téléphone visible aux membres vérifiés
+                </option>
+                <option value="phone_visible">
+                  Messagerie interne et numéro de téléphone visibles sur l’annonce
+                </option>
+              </select>
             </div>
 
             <div>

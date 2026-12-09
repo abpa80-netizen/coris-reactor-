@@ -609,14 +609,87 @@ export default function App() {
     setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
   };
 
-  const handleCreateOffer = (newOffer: Offer) => {
-    if (!actorUserId) return;
-    const normalizedOffer: Offer = {
-      ...newOffer,
-      authorId: actorUserId,
-      ownerId: actorUserId,
+  const handleCreateOffer = async (newOffer: Offer): Promise<void> => {
+    if (!supabase || !currentUser?.authUserId) {
+      throw new Error('Votre session membre Supabase est indisponible. Reconnectez-vous puis réessayez.');
+    }
+
+    const { data: assets, error: assetsError } = await supabase
+      .from('assets')
+      .select('id, symbol, name, network, partner:partners(name)')
+      .eq('is_active', true);
+    if (assetsError) throw new Error('Impossible de charger le catalogue des actifs : ' + assetsError.message);
+
+    const resolveAssetId = (leg: Offer['available']): string => {
+      const symbol = leg.category === 'Reactor' ? 'RCT'
+        : leg.category === 'MLC' ? 'MLC'
+        : leg.category === 'Fiat' ? leg.unit
+        : leg.category;
+      const partnerName = leg.category === 'Reactor' ? 'REACTOR'
+        : leg.category === 'MLC' ? 'MLC' : null;
+      const match = (assets || []).find((asset: any) =>
+        String(asset.symbol || '').toUpperCase() === String(symbol).toUpperCase()
+        && (asset.network || null) === (leg.network || null)
+        && (!partnerName || asset.partner?.name === partnerName)
+      );
+      if (!match) {
+        throw new Error(`L’actif ${leg.displayLabel} n’est pas encore configuré dans le catalogue CORIS. Choisissez un actif disponible.`);
+      }
+      return match.id;
     };
-    setOffers((prev) => [normalizedOffer, ...prev]);
+
+    const availableAssetId = resolveAssetId(newOffer.available);
+    const { data: insertedOffer, error: offerError } = await supabase
+      .from('offers')
+      .insert({
+        owner_id: currentUser.authUserId,
+        available_asset: availableAssetId,
+        available_amount: newOffer.available.amount,
+        country: newOffer.country,
+        city: currentUser.city || null,
+        mode: newOffer.transactionMode === 'escrow_optional' ? 'optional_escrow' : 'direct',
+        description: newOffer.terms,
+        terms: newOffer.terms,
+        status: 'active',
+      })
+      .select('id, created_at')
+      .single();
+    if (offerError || !insertedOffer) {
+      throw new Error('La publication de l’annonce a échoué : ' + (offerError?.message || 'réponse Supabase invalide'));
+    }
+
+    try {
+      const wantedRows = newOffer.wantedOptions.map((option) => ({
+        offer_id: insertedOffer.id,
+        wanted_asset: resolveAssetId(option),
+        wanted_amount: option.amount,
+      }));
+      const { error: wantedError } = await supabase.from('offer_wanted_options').insert(wantedRows);
+      if (wantedError) throw new Error('Enregistrement des options recherchées impossible : ' + wantedError.message);
+
+      const methodRows = newOffer.paymentMethods.map((method) => ({
+        offer_id: insertedOffer.id,
+        method_name: method,
+        private_details: null,
+      }));
+      const { error: methodsError } = await supabase.from('offer_transfer_methods').insert(methodRows);
+      if (methodsError) throw new Error('Enregistrement des moyens de transfert impossible : ' + methodsError.message);
+    } catch (error) {
+      await supabase.from('offer_transfer_methods').delete().eq('offer_id', insertedOffer.id);
+      await supabase.from('offer_wanted_options').delete().eq('offer_id', insertedOffer.id);
+      await supabase.from('offers').delete().eq('id', insertedOffer.id);
+      throw error;
+    }
+
+    const persistedOffer: Offer = {
+      ...newOffer,
+      id: insertedOffer.id,
+      authorId: currentUser.authUserId,
+      ownerId: currentUser.authUserId,
+      createdAt: insertedOffer.created_at,
+      isDemo: false,
+    };
+    setOffers((prev) => [persistedOffer, ...prev]);
   };
 
   const handleToggleOfferStatus = (offerId: string) => {

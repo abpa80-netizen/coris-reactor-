@@ -1253,8 +1253,8 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           </Card>
 
           <div className="lg:hidden">
-            <Button type="submit" variant="primary" size="lg" className="w-full">
-              PUBLIER MON ANNONCE
+            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? 'ENREGISTREMENT…' : 'PUBLIER MON ANNONCE'}
             </Button>
           </div>
         </form>

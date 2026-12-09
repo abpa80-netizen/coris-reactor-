@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileNav } from './components/layout/MobileNav';
@@ -13,6 +13,8 @@ import { AccountPage } from './pages/AccountPage';
 import { MenuPage, type AppPreferences, type MenuSubView } from './pages/MenuPage';
 import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
+import { AuthPage } from './components/AuthPage';
+import { supabase } from './lib/supabase';
 import {
   DEMO_CONVERSATIONS,
   DEMO_CURRENT_USER,
@@ -75,11 +77,10 @@ export default function App() {
   const { t } = useTranslation();
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [logoutBannerVisible, setLogoutBannerVisible] = useState(false);
+  const [sessionLoading, setSessionLoading] = useState(true);
 
-  // Session de démonstration locale (non authentifiée Supabase Auth à ce stade)
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(
-    DEMO_CURRENT_USER
-  );
+  // L'identité membre provient exclusivement de Supabase Auth.
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [members, setMembers] = useState<UserProfile[]>(DEMO_MEMBERS);
   const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS);
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>(
@@ -90,6 +91,75 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>(DEMO_CONVERSATIONS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(DEMO_NOTIFICATIONS);
   const [, setSettings] = useState<PlatformSettings>(DEMO_PLATFORM_SETTINGS);
+
+  useEffect(() => {
+    if (!supabase) {
+      setSessionLoading(false);
+      return;
+    }
+
+    let active = true;
+    const applySession = (session: import('@supabase/supabase-js').Session | null) => {
+      if (!session) {
+        if (active) {
+          setCurrentUser(null);
+          setSessionLoading(false);
+        }
+        return;
+      }
+
+      void (async () => {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
+          .eq('id', session.user.id)
+          .maybeSingle();
+
+        if (!active) return;
+        if (error) {
+          console.error('Impossible de charger le profil membre:', error.message);
+          setCurrentUser(null);
+          setSessionLoading(false);
+          return;
+        }
+
+        const metadataName = typeof session.user.user_metadata?.display_name === 'string'
+          ? session.user.user_metadata.display_name
+          : '';
+        const fullName = data?.display_name || metadataName || session.user.email?.split('@')[0] || 'Membre CORIS';
+        const createdAt = data?.created_at ? new Date(data.created_at) : new Date(session.user.created_at);
+        setCurrentUser({
+          id: session.user.id,
+          authUserId: session.user.id,
+          fullName,
+          handle: `CR-${session.user.id.slice(0, 6).toUpperCase()}`,
+          email: session.user.email || '',
+          phone: '',
+          country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
+          city: data?.city || '',
+          role: data?.role === 'intermediary' ? 'intermediary' : 'member',
+          verificationStatus: 'unverified',
+          kycLevel: 'Non vérifié (déclaratif)',
+          joinedAt: createdAt.toLocaleDateString('fr-FR'),
+          completedExchanges: data?.completed_exchanges || 0,
+          preferredLanguage: 'fr',
+          contactPrivacy: data?.contact_privacy === 'internal_only' ? 'internal_only' : 'accepted_transaction_only',
+          bio: '',
+          isDemo: false,
+        });
+        setSessionLoading(false);
+      })();
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      applySession(session);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   // Favorites & cross-module navigation context
   const [favoriteOfferIds, setFavoriteOfferIds] = useState<string[]>(['off-06', 'off-07']);
@@ -221,26 +291,19 @@ export default function App() {
   };
 
   const handleLogoutDemo = () => {
+    if (supabase) void supabase.auth.signOut();
     setCurrentUser(null);
-    setMembers(DEMO_MEMBERS);
-    setOffers(DEMO_OFFERS);
-    setExchangeRequests(DEMO_EXCHANGE_REQUESTS);
-    setTransactions(DEMO_TRANSACTIONS);
-    setIntermediaries(DEMO_INTERMEDIARIES);
-    setConversations(DEMO_CONVERSATIONS);
-    setNotifications(DEMO_NOTIFICATIONS);
-    setSettings(DEMO_PLATFORM_SETTINGS);
-    setFavoriteOfferIds(['off-06', 'off-07']);
     setFavoritesMode(false);
     setSelectedOfferId(null);
     setPreselectedMode(null);
     setSelectedTxId(null);
     setActiveModule('dashboard');
-    setLogoutBannerVisible(true);
+    setLogoutBannerVisible(false);
   };
 
+  // Les anciennes actions de démonstration redirigent désormais vers l'authentification réelle.
   const handleActivateDemoSession = () => {
-    setCurrentUser(DEMO_CURRENT_USER);
+    setActiveModule('account');
     setLogoutBannerVisible(false);
   };
 
@@ -716,6 +779,10 @@ export default function App() {
     );
   };
 
+  if (sessionLoading) {
+    return <div className="min-h-screen flex items-center justify-center coris-ambient-bg text-sm text-slate-300">Chargement de votre session CORIS REACTOR…</div>;
+  }
+
   return (
     <div className="min-h-screen flex coris-ambient-bg text-white">
       <Sidebar
@@ -868,13 +935,16 @@ export default function App() {
           )}
 
           {activeModule === 'account' && (
-            <AccountPage
-              currentUser={currentUser}
-              transactions={visibleTransactions}
-              onUpdateProfile={handleUpdateProfile}
-              onLogout={handleLogoutDemo}
-              onActivateDemoSession={handleActivateDemoSession}
-            />
+            currentUser ? (
+              <AccountPage
+                currentUser={currentUser}
+                transactions={visibleTransactions}
+                onUpdateProfile={handleUpdateProfile}
+                onLogout={handleLogoutDemo}
+              />
+            ) : (
+              <AuthPage onAuthenticated={() => setActiveModule('dashboard')} />
+            )
           )}
 
           {activeModule === 'menu' && (

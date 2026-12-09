@@ -120,10 +120,8 @@ export default function App() {
 
         if (!active || taskId !== latestSessionTask) return;
         if (error) {
+          // Une erreur de lecture du profil ne doit pas annuler une session Auth valide.
           console.error('Impossible de charger le profil membre:', error.message);
-          setCurrentUser(null);
-          setSessionLoading(false);
-          return;
         }
 
         const metadataName = typeof session.user.user_metadata?.display_name === 'string'
@@ -171,6 +169,56 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+  // Après une connexion réussie, relire explicitement la session et construire l'identité membre.
+  // Cela évite de dépendre uniquement de l'événement SIGNED_IN pour mettre à jour l'interface.
+  const handleAuthenticated = async () => {
+    if (!supabase) return;
+    setSessionLoading(true);
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const session = sessionData.session;
+    if (sessionError || !session) {
+      console.error('Session Supabase indisponible après connexion:', sessionError?.message);
+      setSessionLoading(false);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
+      .eq('id', session.user.id)
+      .maybeSingle();
+    if (error) {
+      console.error('Profil membre indisponible après connexion:', error.message);
+    }
+
+    const metadataName = typeof session.user.user_metadata?.display_name === 'string'
+      ? session.user.user_metadata.display_name
+      : '';
+    const fullName = data?.display_name || metadataName || session.user.email?.split('@')[0] || 'Membre CORIS';
+    const createdAt = data?.created_at ? new Date(data.created_at) : new Date(session.user.created_at);
+    setCurrentUser({
+      id: session.user.id,
+      authUserId: session.user.id,
+      fullName,
+      handle: `CR-${session.user.id.slice(0, 6).toUpperCase()}`,
+      email: session.user.email || '',
+      phone: '',
+      country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
+      city: data?.city || '',
+      role: data?.role === 'intermediary' ? 'intermediary' : 'member',
+      verificationStatus: 'unverified',
+      kycLevel: 'Non vérifié (déclaratif)',
+      joinedAt: createdAt.toLocaleDateString('fr-FR'),
+      completedExchanges: data?.completed_exchanges || 0,
+      preferredLanguage: 'fr',
+      contactPrivacy: data?.contact_privacy === 'internal_only' ? 'internal_only' : 'accepted_transaction_only',
+      bio: '',
+      isDemo: false,
+    });
+    setSessionLoading(false);
+    setActiveModule('dashboard');
+  };
 
   // Favorites & cross-module navigation context
   const [favoriteOfferIds, setFavoriteOfferIds] = useState<string[]>(['off-06', 'off-07']);
@@ -958,7 +1006,7 @@ export default function App() {
                 onLogout={handleLogoutDemo}
               />
             ) : (
-              <AuthPage onAuthenticated={() => setActiveModule('dashboard')} />
+              <AuthPage onAuthenticated={handleAuthenticated} />
             )
           )}
 

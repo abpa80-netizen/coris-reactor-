@@ -78,6 +78,7 @@ export default function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [logoutBannerVisible, setLogoutBannerVisible] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
 
   // L'identité membre provient exclusivement de Supabase Auth.
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -153,7 +154,12 @@ export default function App() {
       })();
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+        setSessionLoading(false);
+        return;
+      }
       // Laisser le callback Auth se terminer avant toute requête Supabase supplémentaire.
       Promise.resolve().then(() => {
         if (active) applySession(session);
@@ -783,6 +789,10 @@ export default function App() {
       prev.map((m) => (m.id === currentUser.id ? { ...m, ...patch } : m))
     );
   };
+
+  if (passwordRecoveryMode) {
+    return <div className="min-h-screen coris-ambient-bg px-4"><AuthPage recoveryMode onAuthenticated={() => setPasswordRecoveryMode(false)} onPasswordUpdated={() => setPasswordRecoveryMode(false)} /></div>;
+  }
 
   if (sessionLoading) {
     return <div className="min-h-screen flex items-center justify-center coris-ambient-bg text-sm text-slate-300">Chargement de votre session CORIS REACTOR…</div>;

@@ -1,5 +1,6 @@
 import { formatNumber } from '../data/demoData';
 import { getLegFilterKey, parseOfferTimestamp } from '../utils/marketplaceQuery';
+import { isOfferExpired } from '../utils/transactionRules';
 import type {
   CryptoNetwork,
   Offer,
@@ -20,7 +21,8 @@ export interface CorisBotOffersRepository {
 export function createLocalOffersRepository(offers: Offer[]): CorisBotOffersRepository {
   return {
     source: 'demo_local',
-    getActiveOffers: () => offers.filter((o) => o.status === 'active'),
+    getActiveOffers: () =>
+      offers.filter((o) => o.status === 'active' && !isOfferExpired(o)),
   };
 }
 
@@ -406,8 +408,9 @@ export function searchP2POffers(
   let excludedOtherNetworkCount = 0;
   const excludedNetworks = new Set<string>();
 
+  const nowMs = Date.now();
   for (const offer of activeOffers) {
-    if (offer.status !== 'active') continue;
+    if (offer.status !== 'active' || isOfferExpired(offer, nowMs)) continue;
 
     // Detect if this offer would match assetKey without network restriction
     for (const spec of networkSpecs) {
@@ -729,7 +732,7 @@ function buildConversationalAnswer(rawInput: string): {
   if (/\b(s[ée]questre|escrow|interm[ée]diaire|p2p direct)\b/i.test(q)) {
     return {
       text:
-        'CORIS REACTOR propose deux modes de coordination :\n\n• **P2P direct** : vous échangez directement avec le membre intéressé et exécutez l’opération entre vous, hors plateforme.\n• **Séquestre facultatif** : option strictement facultative qui exige le consentement explicite et distinct de l’acheteur et du vendeur, ainsi qu’un intermédiaire légalement habilité dans le pays concerné. Tant que ces conditions ne sont pas réunies, le séquestre reste en attente et n’est pas activé.\n\nImportant : CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.',
+        'CORIS REACTOR propose deux modes de coordination :\n\n• **P2P direct** : vous échangez directement avec le membre intéressé et exécutez l’opération entre vous, hors plateforme.\n• **Séquestre facultatif** : option strictement facultative qui exige le consentement explicite et distinct du Propriétaire de l’annonce et du Demandeur, ainsi qu’un intermédiaire légalement habilité dans le pays concerné. Tant que ces conditions ne sont pas réunies, le séquestre reste en attente et n’est pas activé.\n\nImportant : CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.',
       followUpSuggestions: [
         'Quelles sont les étapes de mise en relation ?',
         'Règles de sécurité et prudence',
@@ -765,7 +768,7 @@ function buildConversationalAnswer(rawInput: string): {
   if (/\b(s[ée]curit[ée]|prudence|risque|arnaque|conseil|responsabilit[ée]|r[èe]gle)\b/i.test(q)) {
     return {
       text:
-        'Règles de sécurité et de prudence sur CORIS REACTOR :\n\n• CORIS REACTOR est uniquement une plateforme de mise en relation : elle ne détient jamais de fonds et ne garantit pas les échanges.\n• Vérifiez toujours l’identité du destinataire, le montant exact et le réseau (**TRC20** vs **BEP20**) avant d’envoyer.\n• Une preuve ou un TXID déclaré reste purement déclaratif et n’est jamais vérifié automatiquement.\n• Ne confirmez votre réception qu’après avoir constaté les fonds sur votre propre compte ou portefeuille : la clôture exige la confirmation mutuelle de l’acheteur et du vendeur.',
+        'Règles de sécurité et de prudence sur CORIS REACTOR :\n\n• CORIS REACTOR est uniquement une plateforme de mise en relation : elle ne détient jamais de fonds et ne garantit pas les échanges.\n• Vérifiez toujours l’identité du destinataire, le montant exact et le réseau (**TRC20** vs **BEP20**) avant d’envoyer.\n• Une preuve ou un TXID déclaré reste purement déclaratif et n’est jamais vérifié automatiquement.\n• Ne confirmez votre réception qu’après avoir constaté les fonds sur votre propre compte ou portefeuille : la clôture exige la confirmation mutuelle du Propriétaire de l’annonce et du Demandeur.',
       followUpSuggestions: [
         'P2P direct vs séquestre facultatif ?',
         'Comment fonctionne CORIS REACTOR ?',
@@ -777,7 +780,7 @@ function buildConversationalAnswer(rawInput: string): {
   if (/\b([ée]tapes?|mise en relation|contacter|fonctionne|c['’]est quoi coris)\b/i.test(q)) {
     return {
       text:
-        'CORIS REACTOR facilite la mise en relation P2P en 5 étapes simples :\n\n1. Parcourez le **Marché P2P** ou demandez à **CORIS BOT** une recherche ciblée.\n2. Ouvrez une annonce via **« Voir l’annonce »** pour consulter toutes les possibilités **OU**.\n3. Cliquez sur **« Contacter le membre »** pour ouvrir la messagerie interne.\n4. Convenez des modalités et exécutez l’échange directement hors plateforme (ou via séquestre facultatif uniquement si les deux parties consentent et qu’un intermédiaire légalement habilité dans le pays est confirmé).\n5. Acheteur et vendeur doivent chacun confirmer distinctement la réception avant que l’opération ne soit terminée.',
+        'CORIS REACTOR facilite la mise en relation P2P en 5 étapes simples :\n\n1. Parcourez le **Marché P2P** ou demandez à **CORIS BOT** une recherche ciblée.\n2. Ouvrez une annonce via **« Voir l’annonce »** pour consulter toutes les possibilités **OU**.\n3. Cliquez sur **« Contacter le membre »** pour ouvrir la messagerie interne.\n4. Convenez des modalités et exécutez l’échange directement hors plateforme (ou via séquestre facultatif uniquement si les deux parties consentent et qu’un intermédiaire légalement habilité dans le pays est confirmé).\n5. Le Propriétaire de l’annonce et le Demandeur doivent chacun confirmer distinctement la réception avant que l’opération ne soit terminée.',
       followUpSuggestions: [
         'Comment publier une annonce ?',
         'Règles de sécurité et prudence',

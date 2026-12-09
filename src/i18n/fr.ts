@@ -45,7 +45,7 @@ export const fr = {
     declarativeProofNotice:
       'Preuve purement déclarative : le réseau, le montant, le destinataire et le TXID éventuel ne sont jamais vérifiés automatiquement sur la blockchain par CORIS REACTOR.',
     escrowConsentNotice:
-      'Le séquestre facultatif nécessite le consentement explicite et distinct de l’acheteur et du vendeur ainsi qu’un intermédiaire légalement habilité dans le pays concerné. CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.',
+      'Le séquestre facultatif nécessite le consentement explicite et distinct du Propriétaire de l’annonce et du Demandeur ainsi qu’un intermédiaire légalement habilité dans le pays concerné. CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.',
   },
 } as const;
 

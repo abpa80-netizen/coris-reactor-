@@ -6,6 +6,10 @@ import {
   Edit3,
   PlusCircle,
   Plus,
+  Check,
+  X,
+  ArrowRight,
+  Lock,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -16,21 +20,42 @@ import {
   formatNumber,
   formatWantedOptionsSummary,
 } from '../data/demoData';
-import { getOfferStatusMeta, getTransactionModeLabel } from '../utils/statusHelpers';
+import {
+  getExchangeRequestStatusMeta,
+  getOfferStatusMeta,
+  getTransactionModeLabel,
+} from '../utils/statusHelpers';
+import {
+  canDeleteOffer,
+  canReactivateOffer,
+  canUpdateOffer,
+  isOfferExpired,
+  isOfferOwnedByUser,
+} from '../utils/transactionRules';
 import type {
   CryptoNetwork,
   ExchangeAssetCategory,
+  ExchangeRequest,
   Offer,
+  Transaction,
   WantedOption,
 } from '../types/coris';
 
 interface MyOffersPageProps {
   offers: Offer[];
+  exchangeRequests?: ExchangeRequest[];
+  transactions?: Transaction[];
   currentUserId: string;
   onToggleOfferStatus: (offerId: string) => void;
   onUpdateOffer: (offerId: string, patch: Partial<Offer>) => void;
   onDeleteOffer: (offerId: string) => void;
+  onAcceptRequest?: (
+    requestId: string
+  ) => { ok: boolean; reason?: string; transactionId?: string };
+  onRejectRequest?: (requestId: string, reason?: string) => void;
+  onOpenTransaction?: (txId: string) => void;
   onNavigatePublish: () => void;
+  onActivateDemoSession?: () => void;
 }
 
 interface EditOptionRow {
@@ -98,20 +123,49 @@ function buildEditedWantedOption(row: EditOptionRow): WantedOption {
 
 export const MyOffersPage: React.FC<MyOffersPageProps> = ({
   offers,
+  exchangeRequests = [],
+  transactions = [],
   currentUserId,
   onToggleOfferStatus,
   onUpdateOffer,
   onDeleteOffer,
+  onAcceptRequest,
+  onRejectRequest,
+  onOpenTransaction,
   onNavigatePublish,
+  onActivateDemoSession,
 }) => {
-  const myOffers = offers.filter((o) => o.authorId === currentUserId);
+  const normalizedUserId = currentUserId.trim();
+  const myOffers = normalizedUserId
+    ? offers.filter((o) => isOfferOwnedByUser(o, normalizedUserId))
+    : [];
+  const receivedRequests = normalizedUserId
+    ? exchangeRequests.filter((req) => req.offerOwnerId === normalizedUserId)
+    : [];
+  const pendingReceivedRequests = receivedRequests.filter(
+    (req) => req.status === 'pending'
+  );
+
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
   const [editAvailableAmount, setEditAvailableAmount] = useState('');
   const [editOptions, setEditOptions] = useState<EditOptionRow[]>([]);
   const [editPaymentMethods, setEditPaymentMethods] = useState('');
   const [editTerms, setEditTerms] = useState('');
+  const [actionMessage, setActionMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    txId?: string;
+  } | null>(null);
 
   const openEdit = (offer: Offer) => {
+    const updateCheck = canUpdateOffer(offer, transactions, normalizedUserId);
+    if (!updateCheck.allowed) {
+      setActionMessage({
+        type: 'error',
+        text: updateCheck.reason || 'Modification impossible sur cette annonce.',
+      });
+      return;
+    }
     setEditingOffer(offer);
     setEditAvailableAmount(String(offer.available.amount));
     setEditOptions(
@@ -161,6 +215,19 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
 
   const saveEdit = () => {
     if (!editingOffer) return;
+    const updateCheck = canUpdateOffer(
+      editingOffer,
+      transactions,
+      normalizedUserId
+    );
+    if (!updateCheck.allowed) {
+      setActionMessage({
+        type: 'error',
+        text: updateCheck.reason || 'Modification impossible sur cette annonce.',
+      });
+      setEditingOffer(null);
+      return;
+    }
     const nextAvailAmt = Number(editAvailableAmount);
     const updatedAvailAmt =
       nextAvailAmt > 0 ? nextAvailAmt : editingOffer.available.amount;
@@ -187,13 +254,30 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     setEditingOffer(null);
   };
 
+  const handleAcceptIncoming = (requestId: string) => {
+    if (!onAcceptRequest) return;
+    const res = onAcceptRequest(requestId);
+    if (res.ok) {
+      setActionMessage({
+        type: 'success',
+        text: 'Demande acceptée : l’annonce est immédiatement suspendue et la transaction officielle a été créée.',
+        txId: res.transactionId,
+      });
+    } else {
+      setActionMessage({
+        type: 'error',
+        text: res.reason || 'Impossible d’accepter cette demande.',
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Mes offres</h1>
           <p className="text-sm text-slate-300 mt-1">
-            Modifiez vos quantités ou possibilités d’échange, suspendez ou retirez vos annonces publiées.
+            Gérez vos annonces publiées et répondez aux demandes d’échange reçues.
           </p>
         </div>
         <Button
@@ -205,7 +289,151 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
         </Button>
       </div>
 
-      {myOffers.length === 0 ? (
+      {actionMessage && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-3 ${
+            actionMessage.type === 'success'
+              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+              : 'bg-red-500/15 border-red-400/35 text-red-200'
+          }`}
+        >
+          <span>{actionMessage.text}</span>
+          {actionMessage.txId && onOpenTransaction && (
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<ArrowRight className="w-3.5 h-3.5" />}
+              onClick={() => onOpenTransaction(actionMessage.txId!)}
+            >
+              Ouvrir la transaction
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!normalizedUserId && (
+        <EmptyState
+          title="Session membre requise pour gérer vos offres"
+          description="En mode visiteur non connecté, aucune offre personnelle ni demande reçue n’est accessible. Activez la session de démonstration locale pour consulter et gérer vos annonces."
+          action={
+            onActivateDemoSession ? (
+              <Button variant="primary" onClick={onActivateDemoSession}>
+                Activer la session de démonstration
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+
+      {/* Demandes reçues */}
+      {normalizedUserId && receivedRequests.length > 0 && (
+        <Card
+          title={`Demandes d’échange reçues (${pendingReceivedRequests.length} en attente)`}
+          subtitle="Seul le propriétaire de l’annonce peut accepter ou refuser une demande."
+        >
+          <div className="space-y-3" data-testid="received-requests-list">
+            {receivedRequests.map((req) => {
+              const reqMeta = getExchangeRequestStatusMeta(req.status);
+              const linkedOffer = myOffers.find((o) => o.id === req.offerId);
+              const isOwner = req.offerOwnerId === normalizedUserId;
+              const linkedOfferAvailable = Boolean(
+                linkedOffer &&
+                  linkedOffer.status === 'active' &&
+                  !isOfferExpired(linkedOffer)
+              );
+              const canAccept =
+                isOwner &&
+                req.status === 'pending' &&
+                linkedOfferAvailable;
+
+              return (
+                <div
+                  key={req.id}
+                  data-testid={`received-request-${req.id}`}
+                  className="p-3.5 rounded-xl bg-[#060E1F] border border-white/12 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-[#5EEAD4]">
+                        {req.offerId.toUpperCase()}
+                      </span>
+                      <StatusBadge tone={reqMeta.tone} label={reqMeta.label} />
+                      <span className="text-slate-400 tabular-nums">{req.createdAt}</span>
+                    </div>
+
+                    <div className="text-sm font-semibold text-white">
+                      {req.requesterName}{' '}
+                      <span className="text-xs font-normal text-slate-300">
+                        ({req.requesterCountry}) propose{' '}
+                        <strong className="text-[#F2D785]">
+                          {req.selectedOptionLabel}
+                        </strong>{' '}
+                        via {req.proposedPaymentMethod}
+                      </span>
+                    </div>
+
+                    {req.message && (
+                      <p className="text-slate-300 leading-relaxed">« {req.message} »</p>
+                    )}
+
+                    {req.decisionReason && (
+                      <p className="text-slate-400 italic">{req.decisionReason}</p>
+                    )}
+
+                    {req.status === 'pending' && isOwner && !linkedOfferAvailable && (
+                      <p className="text-[11px] text-amber-200">
+                        Acceptation indisponible : l’annonce associée n’est actuellement pas active ou est expirée.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {req.status === 'pending' && isOwner && (
+                      <>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={!canAccept}
+                          icon={<Check className="w-3.5 h-3.5" />}
+                          onClick={() => handleAcceptIncoming(req.id)}
+                        >
+                          Accepter
+                        </Button>
+                        {onRejectRequest && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={<X className="w-3.5 h-3.5 text-red-300" />}
+                            onClick={() => onRejectRequest(req.id)}
+                            className="text-red-300 hover:bg-red-500/15 hover:text-red-200"
+                          >
+                            Refuser
+                          </Button>
+                        )}
+                      </>
+                    )}
+
+                    {req.status === 'accepted' &&
+                      req.transactionId &&
+                      onOpenTransaction && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<ArrowRight className="w-3.5 h-3.5" />}
+                          onClick={() => onOpenTransaction(req.transactionId!)}
+                        >
+                          Suivre la transaction
+                        </Button>
+                      )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {normalizedUserId && myOffers.length === 0 ? (
         <EmptyState
           title="Vous n’avez aucune annonce publiée"
           description="Publiez ce que vous avez disponible et les possibilités que vous recherchez en échange sur le marché P2P."
@@ -215,10 +443,35 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
             </Button>
           }
         />
-      ) : (
+      ) : normalizedUserId ? (
         <div className="space-y-4">
           {myOffers.map((offer) => {
             const statusMeta = getOfferStatusMeta(offer.status);
+            const offerRequests = receivedRequests.filter(
+              (r) => r.offerId === offer.id
+            );
+            const pendingCount = offerRequests.filter(
+              (r) => r.status === 'pending'
+            ).length;
+            const updateCheck = canUpdateOffer(
+              offer,
+              transactions,
+              normalizedUserId
+            );
+            const reactivateCheck = canReactivateOffer(
+              offer,
+              transactions,
+              normalizedUserId
+            );
+            const deleteCheck = canDeleteOffer(
+              offer,
+              transactions,
+              normalizedUserId
+            );
+            const hasCancelledTx = transactions.some(
+              (tx) => tx.offerId === offer.id && tx.status === 'cancelled'
+            );
+
             return (
               <Card key={offer.id}>
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -266,9 +519,30 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                     <div className="text-xs text-slate-300">
                       Moyen de transfert : {offer.paymentMethods.join(' · ')}
                       {' · '}
-                      Demandes reçues :{' '}
-                      <strong className="text-white">{offer.requestsCount}</strong>
+                      Demandes en attente :{' '}
+                      <strong className="text-white">{pendingCount}</strong>
+                      {offerRequests.length > 0 && (
+                        <span className="text-slate-400">
+                          {' '}
+                          ({offerRequests.length} au total)
+                        </span>
+                      )}
                     </div>
+
+                    {offer.status !== 'active' && !reactivateCheck.allowed && (
+                      <div className="inline-flex items-center gap-1.5 text-[11px] text-amber-200 bg-amber-500/10 border border-amber-400/25 px-2.5 py-1 rounded-lg">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{reactivateCheck.reason}</span>
+                      </div>
+                    )}
+
+                    {offer.status === 'paused' &&
+                      reactivateCheck.allowed &&
+                      hasCancelledTx && (
+                        <div className="text-[11px] text-[#5EEAD4]">
+                          La transaction précédente a été annulée : vous pouvez réactiver cette annonce si elle est toujours valide.
+                        </div>
+                      )}
 
                     <p className="text-xs text-slate-400 max-w-2xl">{offer.terms}</p>
                   </div>
@@ -277,6 +551,8 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                     <Button
                       variant="secondary"
                       size="sm"
+                      disabled={!updateCheck.allowed}
+                      title={!updateCheck.allowed ? updateCheck.reason : undefined}
                       icon={<Edit3 className="w-3.5 h-3.5" />}
                       onClick={() => openEdit(offer)}
                     >
@@ -285,6 +561,9 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                     <Button
                       variant="secondary"
                       size="sm"
+                      disabled={
+                        offer.status !== 'active' && !reactivateCheck.allowed
+                      }
                       icon={
                         offer.status === 'active' ? (
                           <PauseCircle className="w-3.5 h-3.5" />
@@ -299,6 +578,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={!deleteCheck.allowed}
                       icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
                       onClick={() => onDeleteOffer(offer.id)}
                       className="text-red-300 hover:bg-red-500/15 hover:text-red-200"
@@ -311,7 +591,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
             );
           })}
         </div>
-      )}
+      ) : null}
 
       <Modal
         open={Boolean(editingOffer)}

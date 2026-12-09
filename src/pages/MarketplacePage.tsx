@@ -8,6 +8,7 @@ import {
   Lock,
   CheckCircle2,
   RotateCcw,
+  Send,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -21,27 +22,30 @@ import {
   MARKETPLACE_PAGE_SIZE,
   formatCompletedExchangesLabel,
   getAssetFilterOptions,
-  getConfirmedCompletedExchangesCount,
+  getCompletedExchangesCountFromMap,
   queryMarketplaceOffers,
   resolveAccessibleContactDisplay,
   type DateRangeFilter,
   type DateSortOrder,
 } from '../utils/marketplaceQuery';
+import { getOfferOwnerId, isOfferExpired } from '../utils/transactionRules';
 import type {
+  CompletedExchangesCountIndex,
   CryptoNetwork,
+  ExchangeRequest,
   Offer,
   OfferAssetLeg,
-  Transaction,
+  PublicMemberSummary,
   TransactionMode,
-  UserProfile,
   WantedOption,
 } from '../types/coris';
 
 interface MarketplacePageProps {
   offers: Offer[];
-  transactions?: Transaction[];
-  members?: UserProfile[];
-  currentUser?: UserProfile;
+  completedExchangesByMember?: CompletedExchangesCountIndex;
+  members?: PublicMemberSummary[];
+  currentUser?: Pick<PublicMemberSummary, 'id' | 'handle'>;
+  exchangeRequests?: ExchangeRequest[];
   favoriteOfferIds: string[];
   favoritesOnly: boolean;
   onSetFavoritesOnly: (val: boolean) => void;
@@ -51,6 +55,14 @@ interface MarketplacePageProps {
   onClearPreselectedOffer?: () => void;
   onClearPreselectedMode?: () => void;
   onContactAuthor: (offer: Offer, selectedOption?: WantedOption) => void;
+  onCreateExchangeRequest?: (params: {
+    offer: Offer;
+    selectedOption: WantedOption;
+    proposedPaymentMethod: string;
+    message?: string;
+  }) => { ok: boolean; reason?: string; request?: ExchangeRequest };
+  onGoToTransactions?: () => void;
+  onActivateDemoSession?: () => void;
 }
 
 function getInitials(fullName: string): string {
@@ -130,9 +142,10 @@ function formatLegDetailLabel(leg: OfferAssetLeg): {
 
 export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   offers,
-  transactions = [],
+  completedExchangesByMember,
   members = [],
   currentUser,
+  exchangeRequests = [],
   favoriteOfferIds,
   favoritesOnly,
   onSetFavoritesOnly,
@@ -142,6 +155,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   onClearPreselectedOffer,
   onClearPreselectedMode,
   onContactAuthor,
+  onCreateExchangeRequest,
+  onGoToTransactions,
+  onActivateDemoSession,
 }) => {
   const [search, setSearch] = useState('');
   const [availableAssetKey, setAvailableAssetKey] = useState('all');
@@ -157,6 +173,12 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
 
   const [detailOffer, setDetailOffer] = useState<Offer | null>(null);
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
+  const [requestPaymentMethod, setRequestPaymentMethod] = useState<string>('');
+  const [requestMessage, setRequestMessage] = useState<string>('');
+  const [requestFeedback, setRequestFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const assetFilterOptions = useMemo(() => getAssetFilterOptions(), []);
 
@@ -166,6 +188,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       if (found) {
         setDetailOffer(found);
         setSelectedOptionId(found.wantedOptions[0]?.id || '');
+        setRequestPaymentMethod(found.paymentMethods[0] || '');
+        setRequestMessage('');
+        setRequestFeedback(null);
       }
     }
   }, [preselectedOfferId, offers]);
@@ -195,10 +220,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   const openOfferDetails = (offer: Offer) => {
     setDetailOffer(offer);
     setSelectedOptionId(offer.wantedOptions[0]?.id || '');
+    setRequestPaymentMethod(offer.paymentMethods[0] || '');
+    setRequestMessage('');
+    setRequestFeedback(null);
   };
 
   const closeOfferDetails = () => {
     setDetailOffer(null);
+    setRequestFeedback(null);
     onClearPreselectedOffer?.();
   };
 
@@ -529,9 +558,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               const extraWantedCount = Math.max(0, optionCount - 2);
               const availableZone = formatAvailableZoneInfo(offer.available);
               const availableVisual = resolveLegVisual(offer.available);
-              const completedCount = getConfirmedCompletedExchangesCount(
-                offer.authorName,
-                transactions
+              const completedCount = getCompletedExchangesCountFromMap(
+                getOfferOwnerId(offer),
+                completedExchangesByMember
               );
               const completedLabel = formatCompletedExchangesLabel(completedCount);
 
@@ -756,9 +785,21 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
         {detailOffer && (() => {
           const availDetail = formatLegDetailLabel(detailOffer.available);
           const availZone = formatAvailableZoneInfo(detailOffer.available);
-          const detailCompletedCount = getConfirmedCompletedExchangesCount(
-            detailOffer.authorName,
-            transactions
+          const offerOwnerId = getOfferOwnerId(detailOffer);
+          const hasValidSession = Boolean(currentUser?.id?.trim());
+          const offerExpired = isOfferExpired(detailOffer);
+          const isOwnOffer = Boolean(hasValidSession && offerOwnerId === currentUser?.id);
+          const existingPendingRequest = hasValidSession
+            ? exchangeRequests.find(
+                (req) =>
+                  req.offerId === detailOffer.id &&
+                  req.requesterId === currentUser?.id &&
+                  req.status === 'pending'
+              )
+            : undefined;
+          const detailCompletedCount = getCompletedExchangesCountFromMap(
+            offerOwnerId,
+            completedExchangesByMember
           );
           const detailCompletedLabel = formatCompletedExchangesLabel(detailCompletedCount);
           const accessibleContact = resolveAccessibleContactDisplay(
@@ -945,7 +986,171 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 <div className="p-3.5 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 text-xs text-slate-200 leading-relaxed">
                   <strong className="text-[#F2D785]">Séquestre facultatif (en attente d’accord) :</strong>{' '}
                   {detailOffer.escrowOptionalNote ||
-                    'Requiert le consentement explicite de l’acheteur et du vendeur ainsi que l’intervention d’un intermédiaire légalement habilité dans le pays concerné.'}
+                    'Requiert le consentement explicite du Propriétaire de l’annonce et du Demandeur ainsi que l’intervention d’un intermédiaire légalement habilité dans le pays concerné.'}
+                </div>
+              )}
+
+              {/* Official Exchange Request Action */}
+              {onCreateExchangeRequest && (
+                <div
+                  data-testid="exchange-request-panel"
+                  className="p-4 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/35 space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-white">
+                      Demande d’échange officielle
+                    </span>
+                    <span className="text-[11px] text-[#5EEAD4]">
+                      Acceptation requise par le propriétaire de l’annonce
+                    </span>
+                  </div>
+
+                  {!hasValidSession ? (
+                    <div className="space-y-2.5">
+                      <p className="text-slate-300 leading-relaxed">
+                        Les annonces actives restent consultables sans connexion, mais une session membre valide est obligatoire pour soumettre une demande d’échange officielle.
+                      </p>
+                      {onActivateDemoSession && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={onActivateDemoSession}
+                        >
+                          Activer la session de démonstration locale
+                        </Button>
+                      )}
+                    </div>
+                  ) : offerExpired ? (
+                    <p className="text-amber-200 leading-relaxed">
+                      Cette annonce est expirée et n’accepte plus de nouvelles demandes.
+                    </p>
+                  ) : isOwnOffer ? (
+                    <p className="text-slate-300 leading-relaxed">
+                      Vous êtes le propriétaire de cette annonce. Consultez « Mes offres » pour gérer les demandes reçues.
+                    </p>
+                  ) : existingPendingRequest ? (
+                    <div className="space-y-2">
+                      <p className="text-[#F2D785] leading-relaxed">
+                        Vous avez déjà une demande en attente ({existingPendingRequest.selectedOptionLabel}) sur cette annonce. Aucune donnée privée n’est accessible tant qu’elle n’est pas acceptée.
+                      </p>
+                      {onGoToTransactions && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            closeOfferDetails();
+                            onGoToTransactions();
+                          }}
+                        >
+                          Voir mes demandes dans « Mes échanges »
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {selectedOption && (
+                        <div className="text-slate-200">
+                          Option sélectionnée :{' '}
+                          <strong className="text-[#F2D785]">
+                            {formatNumber(selectedOption.amount)} {selectedOption.displayLabel}
+                          </strong>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label
+                            htmlFor="req-payment-method"
+                            className="block text-[11px] text-slate-400 mb-1"
+                          >
+                            Canal de transfert proposé
+                          </label>
+                          <select
+                            id="req-payment-method"
+                            value={requestPaymentMethod}
+                            onChange={(e) => setRequestPaymentMethod(e.target.value)}
+                            className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg"
+                          >
+                            {detailOffer.paymentMethods.map((method) => (
+                              <option key={method} value={method}>
+                                {method}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="req-note"
+                            className="block text-[11px] text-slate-400 mb-1"
+                          >
+                            Message court (optionnel)
+                          </label>
+                          <input
+                            id="req-note"
+                            type="text"
+                            value={requestMessage}
+                            onChange={(e) => setRequestMessage(e.target.value)}
+                            placeholder="Disponibilité ou précision..."
+                            className="w-full h-9 px-2.5 text-xs bg-[#060E1F] text-white border border-white/15 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      {requestFeedback && (
+                        <div
+                          className={`p-2.5 rounded-lg border text-xs ${
+                            requestFeedback.type === 'success'
+                              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                              : 'bg-red-500/15 border-red-400/35 text-red-200'
+                          }`}
+                        >
+                          {requestFeedback.text}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-400">
+                          Une demande en attente ne crée aucune transaction et ne partage pas vos coordonnées privées.
+                        </span>
+                        <Button
+                          variant="gold"
+                          size="sm"
+                          disabled={
+                            !hasValidSession ||
+                            !selectedOption ||
+                            detailOffer.status !== 'active' ||
+                            offerExpired
+                          }
+                          icon={<Send className="w-3.5 h-3.5" />}
+                          onClick={() => {
+                            if (!selectedOption) return;
+                            const res = onCreateExchangeRequest({
+                              offer: detailOffer,
+                              selectedOption,
+                              proposedPaymentMethod:
+                                requestPaymentMethod || detailOffer.paymentMethods[0] || '',
+                              message: requestMessage,
+                            });
+                            if (res.ok) {
+                              setRequestMessage('');
+                              setRequestFeedback({
+                                type: 'success',
+                                text: 'Demande envoyée (en attente de décision du propriétaire).',
+                              });
+                            } else {
+                              setRequestFeedback({
+                                type: 'error',
+                                text: res.reason || 'Impossible d’envoyer la demande.',
+                              });
+                            }
+                          }}
+                        >
+                          Envoyer une demande d’échange
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -15,11 +15,15 @@ import {
   type CorisBotReply,
 } from '../../services/corisBotEngine';
 import { CorisBotOfferCard } from './CorisBotOfferCard';
-import type { ModuleId, Offer, Transaction } from '../../types/coris';
+import type {
+  CompletedExchangesCountIndex,
+  ModuleId,
+  Offer,
+} from '../../types/coris';
 
 interface CorisBotWidgetProps {
   offers: Offer[];
-  transactions: Transaction[];
+  completedExchangesByMember?: CompletedExchangesCountIndex;
   onViewOffer: (offerId: string) => void;
   onNavigate: (module: ModuleId) => void;
 }
@@ -81,7 +85,7 @@ function renderFormattedText(text: string): React.ReactNode {
 
 export const CorisBotWidget: React.FC<CorisBotWidgetProps> = ({
   offers,
-  transactions,
+  completedExchangesByMember,
   onViewOffer,
   onNavigate,
 }) => {
@@ -295,7 +299,7 @@ export const CorisBotWidget: React.FC<CorisBotWidgetProps> = ({
                             <CorisBotOfferCard
                               key={`exact-${match.offer.id}`}
                               match={match}
-                              transactions={transactions}
+                              completedExchangesByMember={completedExchangesByMember}
                               onViewOffer={handleOpenOfferFromBot}
                             />
                           ))}
@@ -311,7 +315,7 @@ export const CorisBotWidget: React.FC<CorisBotWidgetProps> = ({
                             <CorisBotOfferCard
                               key={`partial-${match.offer.id}`}
                               match={match}
-                              transactions={transactions}
+                              completedExchangesByMember={completedExchangesByMember}
                               onViewOffer={handleOpenOfferFromBot}
                             />
                           ))}

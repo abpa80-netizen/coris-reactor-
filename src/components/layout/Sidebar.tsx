@@ -20,7 +20,7 @@ interface SidebarProps {
   favoritesCount: number;
   onSelectModule: (module: ModuleId) => void;
   onSelectFavorites: () => void;
-  currentUser: UserProfile;
+  currentUser: UserProfile | null;
   unreadMessagesCount: number;
 }
 
@@ -125,14 +125,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const initials = currentUser.fullName
-    .split(' ')
-    .map((n) => n[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-  const avatarToneClasses = getAvatarToneClasses(currentUser.avatarTone);
+  const initials = currentUser
+    ? currentUser.fullName
+        .split(' ')
+        .map((n) => n[0])
+        .filter(Boolean)
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'CR';
+  const avatarToneClasses = getAvatarToneClasses(currentUser?.avatarTone);
 
   return (
     <aside className="hidden lg:block w-[264px] shrink-0 h-screen sticky top-0">
@@ -198,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : 'bg-[#0D1C38] hover:bg-[#13284F] border-[#D4AF37]/30'
             }`}
           >
-            {currentUser.avatarUrl ? (
+            {currentUser?.avatarUrl ? (
               <img
                 src={currentUser.avatarUrl}
                 alt={currentUser.fullName}
@@ -212,9 +214,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-white truncate">{currentUser.fullName}</div>
+              <div className="text-sm font-medium text-white truncate">
+                {currentUser ? currentUser.fullName : 'Mode visiteur'}
+              </div>
               <div className="text-xs text-slate-300 truncate">
-                Mon compte · {currentUser.country}
+                {currentUser
+                  ? `Mon compte · ${currentUser.country}`
+                  : 'Non connecté · Session démo inactive'}
               </div>
             </div>
           </button>

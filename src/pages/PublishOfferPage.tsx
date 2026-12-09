@@ -24,6 +24,7 @@ import {
   getPartnerById,
 } from '../data/partnersCatalog';
 import {
+  PROTECTED_OFFER_CONTACT_DISPLAY,
   SUPPORTED_COUNTRIES,
   formatContactDisplay,
   formatNumber,
@@ -45,10 +46,11 @@ import type {
 } from '../types/coris';
 
 interface PublishOfferPageProps {
-  currentUser: UserProfile;
+  currentUser: UserProfile | null;
   onCreateOffer: (newOffer: Offer) => void;
   onGoToMarketplace: () => void;
   onGoToMyOffers: () => void;
+  onActivateDemoSession?: () => void;
 }
 
 interface LegFormState {
@@ -201,6 +203,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   onCreateOffer,
   onGoToMarketplace,
   onGoToMyOffers,
+  onActivateDemoSession,
 }) => {
   const [selectedMode, setSelectedMode] = useState<TransactionMode | null>(null);
 
@@ -229,7 +232,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     'opt-init-1'
   );
 
-  const [country, setCountry] = useState(currentUser.country);
+  const [country, setCountry] = useState(currentUser?.country || 'Côte d’Ivoire');
   const [selectedChannels, setSelectedChannels] = useState<string[]>([
     'Transfert interne Reactor',
     'Transfert interne MLC',
@@ -264,7 +267,9 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   }, [selectedChannels, customChannelNote, country]);
 
   const contactDisplay = useMemo(
-    () => formatContactDisplay(currentUser),
+    () =>
+      (currentUser ? formatContactDisplay(currentUser) : '') ||
+      PROTECTED_OFFER_CONTACT_DISPLAY,
     [currentUser]
   );
 
@@ -426,6 +431,13 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     e.preventDefault();
     setErrorMsg('');
 
+    if (!currentUser) {
+      setErrorMsg(
+        'Session membre requise pour publier une annonce.'
+      );
+      return;
+    }
+
     if (!selectedMode) return;
 
     if (resolvedAvailable.amount <= 0) {
@@ -498,6 +510,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     const newOffer: Offer = {
       id: offerId,
       authorId: currentUser.id,
+      ownerId: currentUser.id,
       authorName: currentUser.fullName,
       authorCountry: currentUser.country,
       authorVerified: false,
@@ -527,6 +540,43 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     onCreateOffer(newOffer);
     setSubmittedOffer(newOffer);
   };
+
+  if (!currentUser) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#2DD4BF] mb-1">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Annonces P2P CORIS REACTOR</span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+            Publier une annonce d’échange
+          </h1>
+          <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+            La publication d’une annonce nécessite une session membre active. En mode visiteur non connecté, vous pouvez consulter les offres du Marché P2P mais pas en publier.
+          </p>
+        </div>
+
+        <Card title="Session membre requise">
+          <div className="space-y-4 text-sm text-slate-200">
+            <p className="leading-relaxed">
+              Activez la session de démonstration locale pour publier une annonce de test ou retournez consulter les annonces actives du Marché P2P.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {onActivateDemoSession && (
+                <Button variant="primary" onClick={onActivateDemoSession}>
+                  Activer la session de démonstration
+                </Button>
+              )}
+              <Button variant="secondary" onClick={onGoToMarketplace}>
+                Consulter le Marché P2P
+              </Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   // STEP 1 — ACCUEIL DE LA RUBRIQUE PUBLIER (2 CARTES VISUELLES)
   if (!selectedMode) {
@@ -1156,11 +1206,11 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 <Lock className="w-4 h-4 text-[#E6C776] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="text-xs space-y-1">
                   <div className="font-semibold text-white">
-                    Coordonnées de contact (paramètres de confidentialité du compte)
+                    Canal de contact sur l’annonce
                   </div>
                   <div className="text-[#5EEAD4] font-medium">{contactDisplay}</div>
                   <p className="text-slate-400 leading-relaxed">
-                    Modifiable à tout moment dans votre espace « Mon compte ».
+                    Vos numéros et coordonnées privées ne sont jamais affichés publiquement. Paramètres gérés dans votre espace « Mon compte ».
                   </p>
                 </div>
               </div>
@@ -1173,7 +1223,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     <span>Cadre du séquestre facultatif</span>
                   </div>
                   <ul className="text-xs text-slate-200 space-y-1.5 list-disc pl-4 leading-relaxed">
-                    <li>Le consentement explicite et distinct de l’acheteur et du vendeur est obligatoire.</li>
+                    <li>Le consentement explicite et distinct des deux participants (Propriétaire de l’annonce et Demandeur) est obligatoire.</li>
                     <li>Un intermédiaire doit être légalement habilité dans le pays concerné.</li>
                     <li>Tant que ces conditions ne sont pas réunies, le séquestre reste en attente et n’est pas activé.</li>
                     <li>CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.</li>

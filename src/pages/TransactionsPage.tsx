@@ -6,22 +6,29 @@ import {
   ShieldCheck,
   AlertTriangle,
   Lock,
+  XCircle,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Modal } from '../components/ui/Modal';
+import { EmptyState } from '../components/ui/EmptyState';
 import { formatNumber } from '../data/demoData';
 import {
+  getExchangeRequestStatusMeta,
   getTransactionModeLabel,
   getTransactionStatusMeta,
 } from '../utils/statusHelpers';
 import {
+  canCancelTransaction,
   canTransitionToCompleted,
   evaluateEscrowActivation,
+  getAuthorizedPartyForTransaction,
+  getParticipantRoleInTransaction,
   type TransactionParty,
 } from '../utils/transactionRules';
 import type {
+  ExchangeRequest,
   Intermediary,
   Transaction,
   TransactionStatus,
@@ -30,7 +37,9 @@ import type {
 
 interface TransactionsPageProps {
   transactions: Transaction[];
+  exchangeRequests?: ExchangeRequest[];
   intermediaries: Intermediary[];
+  currentUserId?: string;
   currentUserFullName?: string;
   selectedTxId?: string | null;
   onAddProof: (
@@ -39,16 +48,24 @@ interface TransactionsPageProps {
   ) => void;
   onConfirmReceipt: (txId: string, party: TransactionParty) => void;
   onGrantEscrowConsent: (txId: string, party: TransactionParty) => void;
+  onRequestOrConfirmCancellation?: (txId: string, reason?: string) => void;
+  onCancelExchangeRequest?: (requestId: string) => void;
+  onActivateDemoSession?: () => void;
 }
 
 export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   transactions,
+  exchangeRequests = [],
   intermediaries,
+  currentUserId,
   currentUserFullName,
   selectedTxId,
   onAddProof,
   onConfirmReceipt,
   onGrantEscrowConsent,
+  onRequestOrConfirmCancellation,
+  onCancelExchangeRequest,
+  onActivateDemoSession,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | TransactionStatus>('all');
   const [activeTxId, setActiveTxId] = useState<string>(
@@ -61,12 +78,19 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   const [recipientLabel, setRecipientLabel] = useState('');
   const [txid, setTxid] = useState('');
   const [proofNote, setProofNote] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
     if (selectedTxId) {
       setActiveTxId(selectedTxId);
     }
   }, [selectedTxId]);
+
+  useEffect(() => {
+    setCancelReason('');
+  }, [activeTxId]);
+
+  const normalizedUserId = currentUserId?.trim() || '';
 
   const filtered = transactions.filter((tx) =>
     statusFilter === 'all' ? true : tx.status === statusFilter
@@ -75,8 +99,22 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   const activeTx =
     transactions.find((t) => t.id === activeTxId) || filtered[0] || transactions[0];
 
+  const sentRequests = normalizedUserId
+    ? exchangeRequests.filter((req) => req.requesterId === normalizedUserId)
+    : [];
+
+  const currentUserParty: TransactionParty | null =
+    activeTx && normalizedUserId
+      ? getAuthorizedPartyForTransaction(activeTx, normalizedUserId)
+      : null;
+
+  const participantRole =
+    activeTx && normalizedUserId
+      ? getParticipantRoleInTransaction(activeTx, normalizedUserId)
+      : null;
+
   const handleOpenProofModal = () => {
-    if (!activeTx) return;
+    if (!activeTx || !currentUserParty || !normalizedUserId) return;
     if (
       activeTx.mode === 'escrow_optional' &&
       !evaluateEscrowActivation(activeTx, intermediaries).isActivated
@@ -86,7 +124,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     setNetworkOrChannel(activeTx.paymentMethod);
     setAmountLabel(`${formatNumber(activeTx.counterValue)} ${activeTx.counterCurrency}`);
     setRecipientLabel(
-      activeTx.currentUserSide === 'buy' ? activeTx.sellerName : activeTx.buyerName
+      currentUserParty === 'buyer' ? activeTx.sellerName : activeTx.buyerName
     );
     setTxid('');
     setProofNote('');
@@ -95,7 +133,14 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
   const handleProofSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeTx || !networkOrChannel.trim() || !amountLabel.trim() || !recipientLabel.trim()) {
+    if (
+      !activeTx ||
+      !normalizedUserId ||
+      !currentUserParty ||
+      !networkOrChannel.trim() ||
+      !amountLabel.trim() ||
+      !recipientLabel.trim()
+    ) {
       return;
     }
     if (
@@ -107,9 +152,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     }
     const declaredByName =
       currentUserFullName?.trim() ||
-      (activeTx.currentUserSide === 'buy' ? activeTx.buyerName : activeTx.sellerName);
+      (currentUserParty === 'buyer' ? activeTx.buyerName : activeTx.sellerName);
     onAddProof(activeTx.id, {
       id: `prf-${Date.now()}`,
+      declaredByUserId: normalizedUserId,
       declaredBy: declaredByName,
       networkOrChannel: networkOrChannel.trim(),
       amountLabel: amountLabel.trim(),
@@ -132,27 +178,64 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     ? canTransitionToCompleted(activeTx, intermediaries)
     : null;
 
-  const currentUserParty: TransactionParty | null = activeTx
-    ? activeTx.currentUserSide === 'buy'
-      ? 'buyer'
-      : 'seller'
-    : null;
-
   const isEscrowBlockingActions = Boolean(
     activeTx?.mode === 'escrow_optional' && escrowEvaluation && !escrowEvaluation.isActivated
   );
 
-  const currentUserHasConfirmedReceipt = activeTx
+  const currentUserHasConfirmedReceipt = activeTx && currentUserParty
     ? currentUserParty === 'buyer'
       ? activeTx.buyerConfirmedReceipt
       : activeTx.sellerConfirmedReceipt
     : false;
 
-  const currentUserHasConsentedEscrow = activeTx
+  const currentUserHasConsentedEscrow = activeTx && currentUserParty
     ? currentUserParty === 'buyer'
       ? activeTx.buyerEscrowAccepted
       : activeTx.sellerEscrowAccepted
     : false;
+
+  const cancelCheck =
+    activeTx && normalizedUserId
+      ? canCancelTransaction(activeTx, normalizedUserId)
+      : null;
+
+  const currentUserHasRequestedCancel = Boolean(
+    activeTx &&
+      ((participantRole === 'offer_owner' && activeTx.offerOwnerCancelRequested) ||
+        (participantRole === 'requester' && activeTx.requesterCancelRequested))
+  );
+  const counterpartyHasRequestedCancel = Boolean(
+    activeTx &&
+      ((participantRole === 'offer_owner' && activeTx.requesterCancelRequested) ||
+        (participantRole === 'requester' && activeTx.offerOwnerCancelRequested))
+  );
+
+  if (!normalizedUserId) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">
+            Mes échanges et suivi de coordination
+          </h1>
+          <p className="text-sm text-slate-300 mt-1">
+            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme.
+          </p>
+        </div>
+
+        <EmptyState
+          title="Session membre requise pour accéder à vos échanges"
+          description="En mode visiteur non connecté, aucune transaction ni demande envoyée n’est accessible. Activez la session de démonstration locale pour consulter et tester le suivi des transactions."
+          action={
+            onActivateDemoSession ? (
+              <Button variant="primary" onClick={onActivateDemoSession}>
+                Activer la session de démonstration
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -162,18 +245,20 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             Mes échanges et suivi de coordination
           </h1>
           <p className="text-sm text-slate-300 mt-1">
-            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme. La clôture exige obligatoirement la confirmation distincte de l’acheteur et du vendeur.
+            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme. La clôture exige obligatoirement la confirmation distincte des deux participants (Propriétaire de l’annonce et Demandeur).
           </p>
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-[#0B1830] border border-white/10 rounded-xl overflow-x-auto max-w-full">
           {[
             { id: 'all', label: 'Tous' },
+            { id: 'initiated', label: 'Initiées' },
             { id: 'awaiting_escrow_requirements', label: 'Séquestre en attente' },
             { id: 'awaiting_payment', label: 'En attente' },
             { id: 'proof_declared', label: 'Preuve déclarée' },
             { id: 'awaiting_counterparty_confirmation', label: 'Confirmations (1/2)' },
             { id: 'completed', label: 'Terminés' },
+            { id: 'cancelled', label: 'Annulées' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -222,6 +307,67 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Demandes d'échange envoyées */}
+      {sentRequests.length > 0 && (
+        <Card
+          title={`Demandes d’échange envoyées (${sentRequests.filter((r) => r.status === 'pending').length} en attente)`}
+          subtitle="Une demande en attente ne crée aucune transaction et ne donne accès à aucune coordonnée privée."
+        >
+          <div className="space-y-2.5" data-testid="sent-requests-list">
+            {sentRequests.map((req) => {
+              const reqMeta = getExchangeRequestStatusMeta(req.status);
+              return (
+                <div
+                  key={req.id}
+                  data-testid={`sent-request-${req.id}`}
+                  className="p-3 rounded-xl bg-[#060E1F] border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-[#5EEAD4]">
+                        {req.offerId.toUpperCase()}
+                      </span>
+                      <StatusBadge tone={reqMeta.tone} label={reqMeta.label} />
+                      <span className="text-slate-400 tabular-nums">{req.createdAt}</span>
+                    </div>
+                    <div className="text-slate-200">
+                      Destinataire : <strong className="text-white">{req.offerOwnerName}</strong> · Option :{' '}
+                      <strong className="text-[#F2D785]">{req.selectedOptionLabel}</strong> via{' '}
+                      {req.proposedPaymentMethod}
+                    </div>
+                    {req.decisionReason && (
+                      <div className="text-slate-400 italic">{req.decisionReason}</div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {req.status === 'pending' && onCancelExchangeRequest && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onCancelExchangeRequest(req.id)}
+                        className="text-red-300 hover:bg-red-500/15 hover:text-red-200"
+                      >
+                        Retirer ma demande
+                      </Button>
+                    )}
+                    {req.status === 'accepted' && req.transactionId && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setActiveTxId(req.transactionId!)}
+                      >
+                        Voir la transaction
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Left list */}
@@ -322,7 +468,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-400">
-                          Acheteur {activeTx.currentUserSide === 'buy' ? '(Vous)' : ''}
+                          {activeTx.requesterId && activeTx.requesterId === activeTx.buyerId
+                            ? 'Demandeur / Partie A'
+                            : 'Partie A'}{' '}
+                          {currentUserParty === 'buyer' ? '(Vous)' : ''}
                         </span>
                         <StatusBadge
                           tone={activeTx.buyerConfirmedReceipt ? 'success' : 'warning'}
@@ -339,7 +488,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                       <div className="text-[11px] text-slate-400 mt-1">
                         {activeTx.buyerConfirmedReceipt
                           ? `Réception confirmée (${activeTx.buyerConfirmedAt || 'enregistrée'})`
-                          : 'Confirmation distincte de l’acheteur requise'}
+                          : 'Confirmation distincte requise'}
                       </div>
                     </div>
 
@@ -353,7 +502,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-400">
-                          Vendeur {activeTx.currentUserSide === 'sell' ? '(Vous)' : ''}
+                          {activeTx.offerOwnerId && activeTx.offerOwnerId === activeTx.sellerId
+                            ? 'Propriétaire de l’annonce / Partie B'
+                            : 'Partie B'}{' '}
+                          {currentUserParty === 'seller' ? '(Vous)' : ''}
                         </span>
                         <StatusBadge
                           tone={activeTx.sellerConfirmedReceipt ? 'success' : 'warning'}
@@ -370,7 +522,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                       <div className="text-[11px] text-slate-400 mt-1">
                         {activeTx.sellerConfirmedReceipt
                           ? `Réception confirmée (${activeTx.sellerConfirmedAt || 'enregistrée'})`
-                          : 'Confirmation distincte du vendeur requise'}
+                          : 'Confirmation distincte requise'}
                       </div>
                     </div>
                   </div>
@@ -409,7 +561,15 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
                     <ul className="space-y-1.5 text-xs">
                       <li className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#060E1F]/70 border border-white/10">
-                        <span>1. Consentement explicite acheteur ({activeTx.buyerName})</span>
+                        <span>
+                          1. Consentement explicite{' '}
+                          {activeTx.requesterId && activeTx.requesterId === activeTx.buyerId
+                            ? 'Demandeur'
+                            : activeTx.offerOwnerId && activeTx.offerOwnerId === activeTx.buyerId
+                              ? 'Propriétaire de l’annonce'
+                              : 'Partie A'}{' '}
+                          ({activeTx.buyerName})
+                        </span>
                         <span
                           className={
                             escrowEvaluation.buyerConsented
@@ -421,7 +581,15 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                         </span>
                       </li>
                       <li className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#060E1F]/70 border border-white/10">
-                        <span>2. Consentement explicite vendeur ({activeTx.sellerName})</span>
+                        <span>
+                          2. Consentement explicite{' '}
+                          {activeTx.offerOwnerId && activeTx.offerOwnerId === activeTx.sellerId
+                            ? 'Propriétaire de l’annonce'
+                            : activeTx.requesterId && activeTx.requesterId === activeTx.sellerId
+                              ? 'Demandeur'
+                              : 'Partie B'}{' '}
+                          ({activeTx.sellerName})
+                        </span>
                         <span
                           className={
                             escrowEvaluation.sellerConsented
@@ -436,19 +604,22 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                         <span>
                           3. Intermédiaire légalement habilité ({activeTx.country}) :{' '}
                           <strong className="text-white">
-                            {activeTx.intermediaryName || 'Non désigné'}
+                            {activeTx.intermediaryName ||
+                              'Non désigné (aucun intermédiaire légalement habilité vérifié)'}
                           </strong>
                         </span>
                         <span
                           className={
-                            escrowEvaluation.intermediaryLegallyAuthorized &&
-                            escrowEvaluation.intermediaryCoversCountry
+                            escrowEvaluation.intermediaryIsActive &&
+                            escrowEvaluation.intermediaryCoversCountry &&
+                            escrowEvaluation.intermediaryLegallyAuthorized
                               ? 'font-semibold text-emerald-300'
                               : 'font-semibold text-amber-300'
                           }
                         >
-                          {escrowEvaluation.intermediaryLegallyAuthorized &&
-                          escrowEvaluation.intermediaryCoversCountry
+                          {escrowEvaluation.intermediaryIsActive &&
+                          escrowEvaluation.intermediaryCoversCountry &&
+                          escrowEvaluation.intermediaryLegallyAuthorized
                             ? 'Habilité'
                             : 'Non vérifié / Requis'}
                         </span>
@@ -477,7 +648,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                           onGrantEscrowConsent(activeTx.id, currentUserParty)
                         }
                       >
-                        Confirmer mon consentement ({currentUserParty === 'buyer' ? 'Acheteur' : 'Vendeur'}) pour le séquestre
+                        Confirmer mon consentement ({participantRole === 'offer_owner' ? 'Propriétaire de l’annonce' : 'Demandeur'}) pour le séquestre
                       </Button>
                     )}
                   </div>
@@ -643,35 +814,112 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   )}
                 </div>
 
-                {/* Footer Actions */}
+                {/* Footer Actions: Confirmation + Mutual Cancellation */}
                 {activeTx.status !== 'completed' &&
                   activeTx.status !== 'cancelled' &&
                   currentUserParty && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
-                      <span className="text-xs text-slate-300">
-                        {isEscrowBlockingActions
-                          ? 'Confirmation bloquée tant que le séquestre facultatif est en attente.'
-                          : currentUserHasConfirmedReceipt
-                            ? 'Votre confirmation est enregistrée. En attente de la confirmation de l’autre partie.'
-                            : 'Ne confirmez qu’après réception réelle sur votre compte ou portefeuille externe.'}
-                      </span>
-                      <Button
-                        variant="primary"
-                        size="md"
-                        disabled={
-                          isEscrowBlockingActions || currentUserHasConfirmedReceipt
-                        }
-                        icon={<Check className="w-4 h-4" />}
-                        onClick={() =>
-                          onConfirmReceipt(activeTx.id, currentUserParty)
-                        }
-                      >
-                        {currentUserHasConfirmedReceipt
-                          ? `Votre confirmation (${currentUserParty === 'buyer' ? 'Acheteur' : 'Vendeur'}) enregistrée`
-                          : `Confirmer ma réception (${currentUserParty === 'buyer' ? 'Acheteur' : 'Vendeur'})`}
-                      </Button>
+                    <div className="space-y-4 pt-3 border-t border-white/10">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-xs text-slate-300">
+                          {isEscrowBlockingActions
+                            ? 'Confirmation bloquée tant que le séquestre facultatif est en attente.'
+                            : currentUserHasConfirmedReceipt
+                              ? 'Votre confirmation est enregistrée. En attente de la confirmation de l’autre partie.'
+                              : 'Ne confirmez qu’après réception réelle sur votre compte ou portefeuille externe.'}
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="md"
+                          disabled={
+                            isEscrowBlockingActions || currentUserHasConfirmedReceipt
+                          }
+                          icon={<Check className="w-4 h-4" />}
+                          onClick={() =>
+                            onConfirmReceipt(activeTx.id, currentUserParty)
+                          }
+                        >
+                          {currentUserHasConfirmedReceipt
+                            ? 'Votre confirmation est enregistrée'
+                            : 'Confirmer ma réception'}
+                        </Button>
+                      </div>
+
+                      {/* Mutual Cancellation Box */}
+                      {onRequestOrConfirmCancellation && cancelCheck?.allowed && (
+                        <div
+                          data-testid="mutual-cancellation-panel"
+                          className="p-3.5 rounded-xl bg-[#060E1F] border border-red-400/25 space-y-2.5 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-red-200 flex items-center gap-1.5">
+                              <XCircle className="w-4 h-4 text-red-300 shrink-0" />
+                              Annulation mutuelle (confirmation des deux participants requise)
+                            </span>
+                            <span className="text-slate-400 tabular-nums">
+                              {(activeTx.offerOwnerCancelRequested ? 1 : 0) +
+                                (activeTx.requesterCancelRequested ? 1 : 0)}{' '}
+                              / 2 confirmations
+                            </span>
+                          </div>
+
+                          {counterpartyHasRequestedCancel &&
+                            !currentUserHasRequestedCancel && (
+                              <div className="p-2.5 rounded-lg bg-red-500/12 border border-red-400/35 text-red-200">
+                                L’autre participant a demandé l’annulation de cette transaction
+                                {activeTx.cancellationReason
+                                  ? ` (« ${activeTx.cancellationReason} »)`
+                                  : ''}
+                                . Confirmez ci-dessous pour annuler définitivement et permettre au propriétaire de réactiver son annonce.
+                              </div>
+                            )}
+
+                          {currentUserHasRequestedCancel ? (
+                            <p className="text-amber-200">
+                              Votre demande d’annulation est enregistrée. En attente de la confirmation de l’autre participant.
+                            </p>
+                          ) : (
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                              {!counterpartyHasRequestedCancel && (
+                                <input
+                                  type="text"
+                                  value={cancelReason}
+                                  onChange={(e) => setCancelReason(e.target.value)}
+                                  placeholder="Motif éventuel (ex. indisponibilité)..."
+                                  className="flex-1 h-9 px-3 text-xs bg-[#0B1830] text-white border border-white/15 rounded-lg"
+                                />
+                              )}
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                onClick={() =>
+                                  onRequestOrConfirmCancellation(
+                                    activeTx.id,
+                                    cancelReason
+                                  )
+                                }
+                              >
+                                {counterpartyHasRequestedCancel
+                                  ? 'Confirmer l’annulation définitive'
+                                  : 'Demander l’annulation'}
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
+
+                {activeTx.status === 'cancelled' && (
+                  <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/15 text-xs text-slate-300">
+                    Transaction annulée par confirmation mutuelle des deux participants. Le propriétaire de l’annonce peut la réactiver dans « Mes offres » si elle est toujours valide.
+                  </div>
+                )}
+
+                {activeTx.status === 'completed' && (
+                  <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-xs text-emerald-200">
+                    Transaction terminée et confirmée mutuellement (2/2). Elle ne peut plus être annulée et l’annonce associée reste définitivement clôturée.
+                  </div>
+                )}
               </div>
             </Card>
           </div>

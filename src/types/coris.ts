@@ -44,7 +44,7 @@ export type VerificationStatus = 'unverified' | 'pending' | 'verified';
 
 export type UserRole = 'member' | 'intermediary';
 
-export type ContactPrivacy = 'internal_only' | 'verified_members' | 'phone_visible';
+export type ContactPrivacy = 'internal_only' | 'accepted_transaction_only';
 
 export type TransactionStatus =
   | 'initiated'
@@ -55,8 +55,40 @@ export type TransactionStatus =
   | 'completed'
   | 'cancelled';
 
+export type ExchangeRequestStatus =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'cancelled';
+
+export interface ExchangeRequest {
+  id: string;
+  offerId: string;
+  offerOwnerId: string;
+  offerOwnerName: string;
+  requesterId: string;
+  requesterName: string;
+  requesterCountry: string;
+  selectedOptionId: string;
+  selectedOptionLabel: string;
+  selectedOptionAmount: number;
+  selectedOptionUnit: string;
+  proposedPaymentMethod: string;
+  message?: string;
+  status: ExchangeRequestStatus;
+  transactionId?: string;
+  decisionReason?: string;
+  createdAt: string;
+  updatedAt: string;
+  acceptedAt?: string;
+  rejectedAt?: string;
+  cancelledAt?: string;
+  isDemo?: boolean;
+}
+
 export interface UserProfile {
   id: string;
+  authUserId?: string;
   fullName: string;
   handle: string;
   email: string;
@@ -73,7 +105,17 @@ export interface UserProfile {
   bio: string;
   avatarUrl?: string;
   avatarTone?: 'gold' | 'teal' | 'indigo' | 'emerald';
-  isDemo: true;
+  isDemo?: boolean;
+}
+
+export interface PublicMemberSummary {
+  id: string;
+  fullName: string;
+  handle: string;
+  country: string;
+  avatarUrl?: string;
+  avatarTone?: UserProfile['avatarTone'];
+  contactPrivacy: ContactPrivacy;
 }
 
 export interface OfferAssetLeg {
@@ -95,6 +137,7 @@ export interface WantedOption extends OfferAssetLeg {
 export interface Offer {
   id: string;
   authorId: string;
+  ownerId?: string;
   authorName: string;
   authorCountry: string;
   authorVerified: boolean;
@@ -112,12 +155,15 @@ export interface Offer {
   contactDisplay: string;
   status: OfferStatus;
   createdAt: string;
+  expiresAt?: string;
+  validUntil?: string;
   requestsCount: number;
-  isDemo: true;
+  isDemo?: boolean;
 }
 
 export interface TransferProof {
   id: string;
+  declaredByUserId?: string;
   declaredBy: string;
   networkOrChannel: string;
   amountLabel: string;
@@ -139,11 +185,22 @@ export interface Transaction {
   id: string;
   reference: string;
   offerId: string;
+  requestId?: string;
+  /** Identifiant neutre et immuable du propriétaire de l'annonce */
+  offerOwnerId?: string;
+  /** Identifiant neutre et immuable du membre ayant soumis la demande */
+  requesterId?: string;
+  /** Alias hérité du propriétaire de l'annonce */
+  ownerId?: string;
+  /** Identifiant de compatibilité associé au libellé d'affichage `buyerName` */
+  buyerId?: string;
+  /** Identifiant de compatibilité associé au libellé d'affichage `sellerName` */
+  sellerId?: string;
   assetType: AssetType;
   assetAmount: number;
   assetLabel: string;
   counterValue: number;
-  counterCurrency: ExternalCurrency;
+  counterCurrency: ExternalCurrency | string;
   country: string;
   buyerName: string;
   sellerName: string;
@@ -157,6 +214,14 @@ export interface Transaction {
   buyerConfirmedAt?: string;
   sellerConfirmedReceipt: boolean;
   sellerConfirmedAt?: string;
+  offerOwnerCancelRequested?: boolean;
+  offerOwnerCancelRequestedAt?: string;
+  requesterCancelRequested?: boolean;
+  requesterCancelRequestedAt?: string;
+  cancellationRequestedByUserId?: string;
+  cancellationConfirmedByUserId?: string;
+  cancellationReason?: string;
+  cancelledAt?: string;
   intermediaryId?: string;
   intermediaryName?: string;
   intermediaryHasCustodyAuth?: boolean;
@@ -166,8 +231,18 @@ export interface Transaction {
   proofs: TransferProof[];
   createdAt: string;
   updatedAt: string;
-  isDemo: true;
+  isDemo?: boolean;
 }
+
+export interface CompletedExchangesCountIndex {
+  byUserId: Record<string, number>;
+  legacyByName: Record<string, number>;
+}
+
+export type LegalAuthorizationSource =
+  | 'unverified'
+  | 'demo_declared_only'
+  | 'official_registry_verified';
 
 export interface Intermediary {
   id: string;
@@ -177,13 +252,17 @@ export interface Intermediary {
   city: string;
   coveredCountries: string[];
   active: boolean;
+  /** Habilitation légale déclarée (jamais suffisante seule pour activer un séquestre) */
   legalCustodyAuthorized: boolean;
+  /** Vérification effective par une source officielle autorisée */
   legalAuthorizationVerified: boolean;
+  /** Distingue explicitement une déclaration de démonstration d'une vérification officielle */
+  legalAuthorizationSource?: LegalAuthorizationSource;
   legalAuthReference?: string;
   roleScopeDescription: string;
   languages: string[];
   completedCoordinations: number;
-  isDemo: true;
+  isDemo: boolean;
 }
 
 export interface ChatMessage {
@@ -196,9 +275,11 @@ export interface ChatMessage {
 
 export interface Conversation {
   id: string;
+  peerId?: string;
   peerName: string;
   peerCountry: string;
   peerVerified: boolean;
+  offerId?: string;
   relatedReference?: string;
   unreadCount: number;
   lastMessageAt: string;

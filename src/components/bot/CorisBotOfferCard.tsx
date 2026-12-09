@@ -4,16 +4,20 @@ import { formatNumber } from '../../data/demoData';
 import { resolveLegVisual } from '../../data/partnersCatalog';
 import {
   formatCompletedExchangesLabel,
-  getConfirmedCompletedExchangesCount,
+  getCompletedExchangesCountFromMap,
 } from '../../utils/marketplaceQuery';
+import { getOfferOwnerId } from '../../utils/transactionRules';
 import { getTransactionModeLabel } from '../../utils/statusHelpers';
 import { AssetVisualBadge } from '../offers/AssetVisualBadge';
 import type { CorisBotOfferMatch } from '../../services/corisBotEngine';
-import type { OfferAssetLeg, Transaction } from '../../types/coris';
+import type {
+  CompletedExchangesCountIndex,
+  OfferAssetLeg,
+} from '../../types/coris';
 
 interface CorisBotOfferCardProps {
   match: CorisBotOfferMatch;
-  transactions: Transaction[];
+  completedExchangesByMember?: CompletedExchangesCountIndex;
   onViewOffer: (offerId: string) => void;
 }
 
@@ -28,16 +32,16 @@ function getShortAssetName(leg: OfferAssetLeg): string {
 
 export const CorisBotOfferCard: React.FC<CorisBotOfferCardProps> = ({
   match,
-  transactions,
+  completedExchangesByMember,
   onViewOffer,
 }) => {
   const { offer, matchKind, reason } = match;
   const availableVisual = resolveLegVisual(offer.available);
   const displayedWanted = offer.wantedOptions.slice(0, 2);
   const extraWantedCount = Math.max(0, offer.wantedOptions.length - 2);
-  const completedCount = getConfirmedCompletedExchangesCount(
-    offer.authorName,
-    transactions
+  const completedCount = getCompletedExchangesCountFromMap(
+    getOfferOwnerId(offer),
+    completedExchangesByMember
   );
   const completedLabel = formatCompletedExchangesLabel(completedCount);
   const isExact = matchKind === 'exact';

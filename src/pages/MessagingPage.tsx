@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
 import type { Conversation } from '../types/coris';
 
 interface MessagingPageProps {
   conversations: Conversation[];
   activeConversationId: string;
+  isAuthenticated?: boolean;
   onSelectConversation: (convId: string) => void;
   onSendMessage: (convId: string, content: string) => void;
+  onActivateDemoSession?: () => void;
 }
 
 export const MessagingPage: React.FC<MessagingPageProps> = ({
   conversations,
   activeConversationId,
+  isAuthenticated = false,
   onSelectConversation,
   onSendMessage,
+  onActivateDemoSession,
 }) => {
   const [draft, setDraft] = useState('');
   const [mobileShowThread, setMobileShowThread] = useState(false);
@@ -23,16 +28,42 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
     conversations.find((c) => c.id === activeConversationId) || conversations[0];
 
   const handleSelect = (id: string) => {
+    if (!isAuthenticated) return;
     onSelectConversation(id);
     setMobileShowThread(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeConv || !draft.trim()) return;
+    if (!isAuthenticated || !activeConv || !draft.trim()) return;
     onSendMessage(activeConv.id, draft.trim());
     setDraft('');
   };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">Messagerie interne</h1>
+          <p className="text-sm text-slate-300 mt-1">
+            Échangez directement avec vos contreparties pour coordonner les modalités de règlement hors plateforme.
+          </p>
+        </div>
+
+        <EmptyState
+          title="Messagerie réservée aux membres disposant d’une session active"
+          description="En mode visiteur non connecté, aucune conversation privée ni messagerie n’est accessible. Activez la session de démonstration locale pour tester la coordination entre membres (authentification Supabase Auth non encore branchée)."
+          action={
+            onActivateDemoSession ? (
+              <Button variant="primary" onClick={onActivateDemoSession}>
+                Activer la session de démonstration
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

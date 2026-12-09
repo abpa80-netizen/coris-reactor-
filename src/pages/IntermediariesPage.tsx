@@ -9,6 +9,7 @@ import {
 import { Card } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
+import { evaluateIntermediaryForEscrow } from '../utils/transactionRules';
 import type { Intermediary } from '../types/coris';
 
 interface IntermediariesPageProps {
@@ -32,11 +33,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       }
       if (
         custodyOnly &&
-        !(
-          item.legalCustodyAuthorized &&
-          item.legalAuthorizationVerified &&
-          Boolean(item.legalAuthReference?.trim())
-        )
+        !evaluateIntermediaryForEscrow(item, item.country).eligible
       ) {
         return false;
       }
@@ -64,7 +61,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
               <span>Conditions obligatoires du séquestre facultatif</span>
             </div>
             <p className="text-slate-300">
-              Le séquestre facultatif nécessite le consentement explicite et distinct des deux parties (acheteur et vendeur) ainsi qu’un intermédiaire légalement habilité dans le pays concerné. Un simple profil vérifié ou une action d’administration ne constitue jamais une preuve d’habilitation légale.
+              Le séquestre facultatif nécessite le consentement explicite et distinct du Propriétaire de l’annonce et du Demandeur ainsi qu’un intermédiaire légalement habilité dans le pays concerné. Un simple profil vérifié, une mention de démonstration ou une action d’administration ne constitue jamais une preuve d’habilitation légale.
             </p>
           </div>
 
@@ -121,10 +118,12 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filtered.map((item) => {
+            const eligibility = evaluateIntermediaryForEscrow(
+              item,
+              item.country
+            );
             const isLegallyAuthorized =
-              item.legalCustodyAuthorized &&
-              item.legalAuthorizationVerified &&
-              Boolean(item.legalAuthReference?.trim());
+              eligibility.declaredAuthorized && eligibility.sourceVerified;
 
             return (
               <Card key={item.id}>

@@ -1,4 +1,5 @@
 import type {
+  ExchangeRequestStatus,
   OfferStatus,
   TransactionMode,
   TransactionStatus,
@@ -25,6 +26,22 @@ export function getTransactionStatusMeta(status: TransactionStatus): {
       return { label: 'Terminée et confirmée (2/2)', tone: 'success' };
     case 'cancelled':
       return { label: 'Annulée', tone: 'neutral' };
+  }
+}
+
+export function getExchangeRequestStatusMeta(status: ExchangeRequestStatus): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case 'pending':
+      return { label: 'En attente de décision', tone: 'warning' };
+    case 'accepted':
+      return { label: 'Acceptée (transaction créée)', tone: 'success' };
+    case 'rejected':
+      return { label: 'Refusée', tone: 'neutral' };
+    case 'cancelled':
+      return { label: 'Retirée par le demandeur', tone: 'neutral' };
   }
 }
 

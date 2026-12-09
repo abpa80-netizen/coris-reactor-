@@ -13,7 +13,7 @@ import type { ModuleId, NotificationItem, UserProfile } from '../../types/coris'
 interface TopBarProps {
   activeModule: ModuleId;
   moduleTitle: string;
-  currentUser: UserProfile;
+  currentUser: UserProfile | null;
   unreadMessagesCount: number;
   onNavigate: (module: ModuleId) => void;
   onOpenHelp: () => void;
@@ -35,15 +35,19 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [notifOpen, setNotifOpen] = useState(false);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const firstName = currentUser.fullName.split(' ')[0] || currentUser.fullName;
-  const initials = currentUser.fullName
-    .split(' ')
-    .map((n) => n[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-  const avatarToneClasses = getAvatarToneClasses(currentUser.avatarTone);
+  const firstName = currentUser
+    ? currentUser.fullName.split(' ')[0] || currentUser.fullName
+    : 'Visiteur';
+  const initials = currentUser
+    ? currentUser.fullName
+        .split(' ')
+        .map((n) => n[0])
+        .filter(Boolean)
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'CR';
+  const avatarToneClasses = getAvatarToneClasses(currentUser?.avatarTone);
 
   return (
     <header className="sticky top-0 z-30 h-[56px] sm:h-[64px] bg-[#071124]/95 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 flex items-center justify-between gap-2">
@@ -57,7 +61,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           data-testid="topbar-avatar-button"
           className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2DD4BF] rounded-full"
         >
-          {currentUser.avatarUrl ? (
+          {currentUser?.avatarUrl ? (
             <img
               src={currentUser.avatarUrl}
               alt={currentUser.fullName}
@@ -72,10 +76,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
           <div className="min-w-0 leading-tight">
             <div className="text-[13px] sm:text-sm font-semibold text-white truncate">
-              Bonjour, {firstName}
+              {currentUser ? `Bonjour, ${firstName}` : 'Visiteur CORIS'}
             </div>
             <div className="text-[10.5px] sm:text-[11px] text-slate-300 truncate">
-              Bienvenue <span className="hidden sm:inline text-[#5EEAD4]">· {moduleTitle}</span>
+              {currentUser ? 'Bienvenue' : 'Mode non connecté'}{' '}
+              <span className="hidden sm:inline text-[#5EEAD4]">· {moduleTitle}</span>
             </div>
           </div>
         </button>
@@ -155,47 +160,53 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </div>
                 </div>
                 <div className="max-h-80 overflow-y-auto divide-y divide-white/10">
-                  {notifications.map((notif) => (
-                    <div
-                      key={notif.id}
-                      className={`p-3.5 text-left transition-colors ${
-                        notif.read ? 'bg-transparent' : 'bg-[#2DD4BF]/8'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onMarkNotificationRead(notif.id);
-                            onNavigate(notif.targetModule);
-                            setNotifOpen(false);
-                          }}
-                          className="text-left flex-1 cursor-pointer"
-                        >
-                          <div className="text-xs font-semibold text-white">
-                            {notif.title}
-                          </div>
-                          <div className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-                            {notif.description}
-                          </div>
-                          <div className="text-[11px] text-slate-400 mt-1 tabular-nums">
-                            {notif.timestamp}
-                          </div>
-                        </button>
-                        {!notif.read && (
+                  {notifications.length === 0 ? (
+                    <div className="p-4 text-xs text-slate-400 text-center">
+                      Aucune notification disponible en mode non connecté.
+                    </div>
+                  ) : (
+                    notifications.map((notif) => (
+                      <div
+                        key={notif.id}
+                        className={`p-3.5 text-left transition-colors ${
+                          notif.read ? 'bg-transparent' : 'bg-[#2DD4BF]/8'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() => onMarkNotificationRead(notif.id)}
-                            title="Marquer comme lu"
-                            aria-label="Marquer comme lu"
-                            className="p-2 rounded-md text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                            onClick={() => {
+                              onMarkNotificationRead(notif.id);
+                              onNavigate(notif.targetModule);
+                              setNotifOpen(false);
+                            }}
+                            className="text-left flex-1 cursor-pointer"
                           >
-                            <Check className="w-3.5 h-3.5" />
+                            <div className="text-xs font-semibold text-white">
+                              {notif.title}
+                            </div>
+                            <div className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                              {notif.description}
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                              {notif.timestamp}
+                            </div>
                           </button>
-                        )}
+                          {!notif.read && (
+                            <button
+                              type="button"
+                              onClick={() => onMarkNotificationRead(notif.id)}
+                              title="Marquer comme lu"
+                              aria-label="Marquer comme lu"
+                              className="p-2 rounded-md text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </>

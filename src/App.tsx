@@ -16,6 +16,7 @@ import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import {
   DEMO_CONVERSATIONS,
   DEMO_CURRENT_USER,
+  DEMO_EXCHANGE_REQUESTS,
   DEMO_INTERMEDIARIES,
   DEMO_MEMBERS,
   DEMO_NOTIFICATIONS,
@@ -26,20 +27,43 @@ import {
 } from './data/demoData';
 import { useTranslation } from './i18n/useTranslation';
 import {
+  buildCompletedExchangesCountMap,
+  toPublicMemberSummary,
+} from './utils/marketplaceQuery';
+import {
+  acceptExchangeRequest,
+  applyCompletedTransactionToOffers,
   applyDeclarativeProof,
+  canCancelTransaction,
+  canDeleteOffer,
+  canReactivateOffer,
+  canUpdateOffer,
+  cancelExchangeRequest,
   confirmPartyReceipt,
+  createExchangeRequest,
   evaluateEscrowActivation,
+  findEligibleEscrowIntermediary,
   getAuthorizedPartyForTransaction,
+  getOfferOwnerId,
   grantPartyEscrowConsent,
+  isOfferOwnedByUser,
+  isTransactionParticipant,
+  normalizeActingUserId,
+  rejectExchangeRequest,
+  requestOrConfirmTransactionCancellation,
+  resolveActorUserId,
+  syncOffersPendingRequestsCount,
   type TransactionParty,
 } from './utils/transactionRules';
 import type {
   Conversation,
+  ExchangeRequest,
   Intermediary,
   ModuleId,
   NotificationItem,
   Offer,
   PlatformSettings,
+  PublicMemberSummary,
   Transaction,
   TransactionMode,
   TransferProof,
@@ -52,18 +76,23 @@ export default function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [logoutBannerVisible, setLogoutBannerVisible] = useState(false);
 
-  // Isolated demonstration state
-  const [currentUser, setCurrentUser] = useState<UserProfile>(DEMO_CURRENT_USER);
+  // Session de démonstration locale (non authentifiée Supabase Auth à ce stade)
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(
+    DEMO_CURRENT_USER
+  );
   const [members, setMembers] = useState<UserProfile[]>(DEMO_MEMBERS);
   const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS);
+  const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>(
+    DEMO_EXCHANGE_REQUESTS
+  );
   const [transactions, setTransactions] = useState<Transaction[]>(DEMO_TRANSACTIONS);
   const [intermediaries, setIntermediaries] = useState<Intermediary[]>(DEMO_INTERMEDIARIES);
   const [conversations, setConversations] = useState<Conversation[]>(DEMO_CONVERSATIONS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(DEMO_NOTIFICATIONS);
-  const [settings, setSettings] = useState<PlatformSettings>(DEMO_PLATFORM_SETTINGS);
+  const [, setSettings] = useState<PlatformSettings>(DEMO_PLATFORM_SETTINGS);
 
   // Favorites & cross-module navigation context
-  const [favoriteOfferIds, setFavoriteOfferIds] = useState<string[]>(['off-01', 'off-02']);
+  const [favoriteOfferIds, setFavoriteOfferIds] = useState<string[]>(['off-06', 'off-07']);
   const [favoritesMode, setFavoritesMode] = useState(false);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [preselectedMode, setPreselectedMode] = useState<TransactionMode | null>(null);
@@ -79,14 +108,38 @@ export default function App() {
     compactOfferCards: true,
   });
 
+  // Identifiant d'acteur effectif (authUserId prioritaire, sinon id démo explicite, sinon null)
+  const actorUserId = useMemo(() => resolveActorUserId(currentUser), [currentUser]);
+
+  const visibleConversations = useMemo(
+    () => (actorUserId ? conversations : []),
+    [actorUserId, conversations]
+  );
+
+  const visibleNotifications = useMemo(
+    () => (actorUserId ? notifications : []),
+    [actorUserId, notifications]
+  );
+
+  const visibleTransactions = useMemo(
+    () =>
+      actorUserId
+        ? transactions.filter((tx) => isTransactionParticipant(tx, actorUserId))
+        : [],
+    [actorUserId, transactions]
+  );
+
   const unreadMessagesCount = useMemo(
-    () => conversations.reduce((sum, c) => sum + c.unreadCount, 0),
-    [conversations]
+    () => visibleConversations.reduce((sum, c) => sum + c.unreadCount, 0),
+    [visibleConversations]
   );
 
   const activeExchangesCount = useMemo(
-    () => transactions.filter((tx) => tx.status !== 'completed' && tx.status !== 'cancelled').length,
-    [transactions]
+    () =>
+      visibleTransactions.filter(
+        (tx) => tx.status !== 'completed' && tx.status !== 'cancelled'
+      ).length,
+    [visibleTransactions]
   );
 
   const moduleTitle =
@@ -95,9 +148,51 @@ export default function App() {
       : t.nav.items[activeModule];
 
   const myOffersCount = useMemo(
-    () => offers.filter((o) => o.authorId === currentUser.id).length,
-    [offers, currentUser.id]
+    () =>
+      actorUserId
+        ? offers.filter((o) => isOfferOwnedByUser(o, actorUserId)).length
+        : 0,
+    [offers, actorUserId]
   );
+
+  const publicMembers = useMemo<PublicMemberSummary[]>(
+    () => members.map(toPublicMemberSummary),
+    [members]
+  );
+
+  const completedExchangesByMember = useMemo(
+    () => buildCompletedExchangesCountMap(transactions),
+    [transactions]
+  );
+
+  const publicCurrentUser = useMemo(
+    () =>
+      currentUser && actorUserId
+        ? {
+            id: actorUserId,
+            handle: currentUser.handle,
+          }
+        : undefined,
+    [currentUser, actorUserId]
+  );
+
+  const pushNotification = (
+    title: string,
+    description: string,
+    targetModule: ModuleId
+  ) => {
+    setNotifications((prev) => [
+      {
+        id: `notif-${Date.now()}-${prev.length + 1}`,
+        title,
+        description,
+        timestamp: 'À l’instant',
+        read: false,
+        targetModule,
+      },
+      ...prev,
+    ]);
+  };
 
   const handleNavigateModule = (module: ModuleId) => {
     setFavoritesMode(false);
@@ -126,21 +221,27 @@ export default function App() {
   };
 
   const handleLogoutDemo = () => {
-    setCurrentUser(DEMO_CURRENT_USER);
+    setCurrentUser(null);
     setMembers(DEMO_MEMBERS);
     setOffers(DEMO_OFFERS);
+    setExchangeRequests(DEMO_EXCHANGE_REQUESTS);
     setTransactions(DEMO_TRANSACTIONS);
     setIntermediaries(DEMO_INTERMEDIARIES);
     setConversations(DEMO_CONVERSATIONS);
     setNotifications(DEMO_NOTIFICATIONS);
     setSettings(DEMO_PLATFORM_SETTINGS);
-    setFavoriteOfferIds(['off-01', 'off-02']);
+    setFavoriteOfferIds(['off-06', 'off-07']);
     setFavoritesMode(false);
     setSelectedOfferId(null);
     setPreselectedMode(null);
     setSelectedTxId(null);
     setActiveModule('dashboard');
     setLogoutBannerVisible(true);
+  };
+
+  const handleActivateDemoSession = () => {
+    setCurrentUser(DEMO_CURRENT_USER);
+    setLogoutBannerVisible(false);
   };
 
   const handleExploreWithMode = (mode: TransactionMode) => {
@@ -163,16 +264,25 @@ export default function App() {
   };
 
   const handleMarkNotificationRead = (id: string) => {
+    if (!actorUserId) return;
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
   };
 
   const handleMarkAllNotificationsRead = () => {
+    if (!actorUserId) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
+  // La messagerie interne reste strictement distincte des demandes officielles et des transactions.
   const handleContactAuthor = (offer: Offer, selectedOption?: WantedOption) => {
+    if (!actorUserId || !currentUser) {
+      setActiveModule('account');
+      return;
+    }
+
+    const offerOwnerId = getOfferOwnerId(offer);
     const chosenOption = selectedOption || offer.wantedOptions[0];
     const optionIndex = chosenOption
       ? offer.wantedOptions.findIndex((o) => o.id === chosenOption.id) + 1
@@ -183,7 +293,9 @@ export default function App() {
     const offerRef = offer.id.toUpperCase();
     const introText = `Bonjour ${offer.authorName}, concernant votre annonce ${offerRef} (${formatNumber(offer.available.amount)} ${offer.available.displayLabel} disponibles · ${offer.country}), je suis intéressé(e) par : ${optionSummary}.`;
 
-    const existing = conversations.find((c) => c.peerName === offer.authorName);
+    const existing = conversations.find(
+      (c) => c.peerId && c.peerId === offerOwnerId
+    );
     if (existing) {
       setActiveConversationId(existing.id);
       setConversations((prev) =>
@@ -191,6 +303,8 @@ export default function App() {
           c.id === existing.id
             ? {
                 ...c,
+                peerId: c.peerId || offerOwnerId,
+                offerId: offer.id,
                 unreadCount: 0,
                 relatedReference: `${offerRef} · ${optionSummary}`,
                 lastMessageAt: 'À l’instant',
@@ -211,9 +325,11 @@ export default function App() {
     } else {
       const newConv: Conversation = {
         id: `conv-${Date.now()}`,
+        peerId: offerOwnerId,
         peerName: offer.authorName,
         peerCountry: offer.country,
         peerVerified: offer.authorVerified,
+        offerId: offer.id,
         relatedReference: `${offerRef} · ${optionSummary}`,
         unreadCount: 0,
         lastMessageAt: 'À l’instant',
@@ -235,25 +351,200 @@ export default function App() {
     setActiveModule('messaging');
   };
 
+  const handleCreateExchangeRequest = (params: {
+    offer: Offer;
+    selectedOption: WantedOption;
+    proposedPaymentMethod: string;
+    message?: string;
+  }): { ok: boolean; reason?: string; request?: ExchangeRequest } => {
+    if (!actorUserId || !currentUser) {
+      return {
+        ok: false,
+        reason:
+          'Session membre requise (activez la session de démonstration locale) pour envoyer une demande d’échange.',
+      };
+    }
+
+    const result = createExchangeRequest({
+      offer: params.offer,
+      requesterId: actorUserId,
+      requesterName: currentUser.fullName,
+      requesterCountry: currentUser.country,
+      selectedOption: params.selectedOption,
+      proposedPaymentMethod: params.proposedPaymentMethod,
+      message: params.message,
+      existingRequests: exchangeRequests,
+      transactions,
+      nowLabel: 'À l’instant',
+    });
+
+    if (!result.ok) {
+      return { ok: false, reason: result.reason };
+    }
+
+    const nextRequests = [result.request, ...exchangeRequests];
+    setExchangeRequests(nextRequests);
+    setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
+    pushNotification(
+      `Demande d’échange envoyée (${params.offer.id.toUpperCase()})`,
+      `Proposition de ${formatNumber(params.selectedOption.amount)} ${params.selectedOption.displayLabel} en attente de décision de ${params.offer.authorName}. Aucune donnée privée partagée tant qu’elle n’est pas acceptée.`,
+      'transactions'
+    );
+    return { ok: true, request: result.request };
+  };
+
+  const handleAcceptExchangeRequest = (
+    requestId: string
+  ): { ok: boolean; reason?: string; transactionId?: string } => {
+    if (!actorUserId) {
+      return {
+        ok: false,
+        reason: 'Session membre requise pour accepter une demande.',
+      };
+    }
+
+    const targetRequest = exchangeRequests.find((r) => r.id === requestId);
+    if (!targetRequest) {
+      return { ok: false, reason: 'Demande introuvable.' };
+    }
+    const targetOffer = offers.find((o) => o.id === targetRequest.offerId);
+    if (!targetOffer) {
+      return { ok: false, reason: 'Annonce associée introuvable.' };
+    }
+
+    const matchingIntermediary =
+      targetOffer.transactionMode === 'escrow_optional'
+        ? findEligibleEscrowIntermediary(intermediaries, targetOffer.country)
+        : undefined;
+
+    const result = acceptExchangeRequest({
+      request: targetRequest,
+      offer: targetOffer,
+      allRequests: exchangeRequests,
+      transactions,
+      actingUserId: actorUserId,
+      intermediary: matchingIntermediary,
+      nowLabel: 'À l’instant',
+    });
+
+    if (!result.ok) {
+      return { ok: false, reason: result.reason };
+    }
+
+    setExchangeRequests(result.updatedRequests);
+    setOffers((prev) =>
+      syncOffersPendingRequestsCount(
+        prev.map((o) => (o.id === result.updatedOffer.id ? result.updatedOffer : o)),
+        result.updatedRequests
+      )
+    );
+    setTransactions((prev) => [result.createdTransaction, ...prev]);
+    setSelectedTxId(result.createdTransaction.id);
+    pushNotification(
+      `Transaction ${result.createdTransaction.reference} initiée`,
+      `Demande de ${targetRequest.requesterName} acceptée. L’annonce ${targetOffer.id.toUpperCase()} est automatiquement suspendue pendant la coordination.`,
+      'transactions'
+    );
+
+    return { ok: true, transactionId: result.createdTransaction.id };
+  };
+
+  const handleRejectExchangeRequest = (requestId: string, reason?: string) => {
+    if (!actorUserId) return;
+    const target = exchangeRequests.find((r) => r.id === requestId);
+    if (!target) return;
+    const updated = rejectExchangeRequest(
+      target,
+      actorUserId,
+      reason,
+      'À l’instant'
+    );
+    if (updated === target) return;
+
+    const nextRequests = exchangeRequests.map((r) =>
+      r.id === requestId ? updated : r
+    );
+    setExchangeRequests(nextRequests);
+    setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
+    pushNotification(
+      `Demande refusée sur ${target.offerId.toUpperCase()}`,
+      `La demande de ${target.requesterName} a été refusée. L’annonce reste active.`,
+      'my-offers'
+    );
+  };
+
+  const handleCancelExchangeRequest = (requestId: string) => {
+    if (!actorUserId) return;
+    const target = exchangeRequests.find((r) => r.id === requestId);
+    if (!target) return;
+    const updated = cancelExchangeRequest(target, actorUserId, 'À l’instant');
+    if (updated === target) return;
+
+    const nextRequests = exchangeRequests.map((r) =>
+      r.id === requestId ? updated : r
+    );
+    setExchangeRequests(nextRequests);
+    setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
+  };
+
   const handleCreateOffer = (newOffer: Offer) => {
-    setOffers((prev) => [newOffer, ...prev]);
+    if (!actorUserId) return;
+    const normalizedOffer: Offer = {
+      ...newOffer,
+      authorId: actorUserId,
+      ownerId: actorUserId,
+    };
+    setOffers((prev) => [normalizedOffer, ...prev]);
   };
 
   const handleToggleOfferStatus = (offerId: string) => {
+    if (!actorUserId) return;
+    const target = offers.find((o) => o.id === offerId);
+    if (!target || !isOfferOwnedByUser(target, actorUserId)) return;
+
+    if (target.status === 'active') {
+      setOffers((prev) =>
+        prev.map((o) => (o.id === offerId ? { ...o, status: 'paused' } : o))
+      );
+      return;
+    }
+
+    const reactivateCheck = canReactivateOffer(target, transactions, actorUserId);
+    if (!reactivateCheck.allowed) {
+      return;
+    }
+
     setOffers((prev) =>
-      prev.map((o) =>
-        o.id === offerId
-          ? { ...o, status: o.status === 'active' ? 'paused' : 'active' }
-          : o
-      )
+      prev.map((o) => (o.id === offerId ? { ...o, status: 'active' } : o))
     );
   };
 
   const handleUpdateOffer = (offerId: string, patch: Partial<Offer>) => {
-    setOffers((prev) => prev.map((o) => (o.id === offerId ? { ...o, ...patch } : o)));
+    if (!actorUserId) return;
+    const target = offers.find((o) => o.id === offerId);
+    if (!target) return;
+    if (!canUpdateOffer(target, transactions, actorUserId).allowed) {
+      return;
+    }
+    const {
+      id: _ignoredId,
+      authorId: _ignoredAuthorId,
+      ownerId: _ignoredOwnerId,
+      status: _ignoredStatus,
+      ...safePatch
+    } = patch;
+    setOffers((prev) =>
+      prev.map((o) => (o.id === offerId ? { ...o, ...safePatch } : o))
+    );
   };
 
   const handleDeleteOffer = (offerId: string) => {
+    if (!actorUserId) return;
+    const target = offers.find((o) => o.id === offerId);
+    if (!target) return;
+    if (!canDeleteOffer(target, transactions, actorUserId).allowed) {
+      return;
+    }
     setOffers((prev) => prev.filter((o) => o.id !== offerId));
   };
 
@@ -261,15 +552,20 @@ export default function App() {
     txId: string,
     proof: Omit<TransferProof, 'isDeclarativeOnly' | 'verified'>
   ) => {
-    const declaredBy = proof.declaredBy.trim();
-    const connectedUserName = currentUser.fullName.trim();
-    if (!declaredBy || declaredBy !== connectedUserName) {
-      return;
+    if (!actorUserId || !currentUser) return;
+    if (proof.declaredByUserId !== undefined) {
+      const proofActor = normalizeActingUserId(proof.declaredByUserId);
+      if (!proofActor || proofActor !== actorUserId) {
+        return;
+      }
     }
 
     setTransactions((prev) =>
       prev.map((tx) => {
         if (tx.id !== txId) return tx;
+        if (!isTransactionParticipant(tx, actorUserId)) {
+          return tx;
+        }
         if (
           tx.mode === 'escrow_optional' &&
           !evaluateEscrowActivation(tx, intermediaries).isActivated
@@ -278,40 +574,111 @@ export default function App() {
         }
         return applyDeclarativeProof(
           tx,
-          { ...proof, declaredBy: connectedUserName },
-          intermediaries
+          {
+            ...proof,
+            declaredByUserId: actorUserId,
+            declaredBy: currentUser.fullName,
+          },
+          intermediaries,
+          actorUserId,
+          'À l’instant'
         );
       })
     );
   };
 
   const handleConfirmReceipt = (txId: string, party: TransactionParty) => {
-    setTransactions((prev) =>
-      prev.map((tx) => {
-        if (tx.id !== txId) return tx;
-        const allowedParty = getAuthorizedPartyForTransaction(tx);
-        if (party !== allowedParty) {
-          return tx;
-        }
-        return confirmPartyReceipt(tx, party, intermediaries);
-      })
+    if (!actorUserId) return;
+    const targetTx = transactions.find((t) => t.id === txId);
+    if (!targetTx) return;
+    const allowedParty = getAuthorizedPartyForTransaction(targetTx, actorUserId);
+    if (!allowedParty || party !== allowedParty) {
+      return;
+    }
+
+    const updatedTx = confirmPartyReceipt(
+      targetTx,
+      party,
+      intermediaries,
+      actorUserId,
+      'À l’instant'
     );
+    if (updatedTx === targetTx) return;
+
+    setTransactions((prev) =>
+      prev.map((tx) => (tx.id === txId ? updatedTx : tx))
+    );
+
+    if (updatedTx.status === 'completed') {
+      setOffers((prev) => applyCompletedTransactionToOffers(prev, updatedTx));
+      pushNotification(
+        `Échange ${updatedTx.reference} terminé (2/2)`,
+        `Les deux participants ont confirmé la réception. L’annonce ${updatedTx.offerId.toUpperCase()} est clôturée.`,
+        'transactions'
+      );
+    }
   };
 
   const handleGrantEscrowConsent = (txId: string, party: TransactionParty) => {
+    if (!actorUserId) return;
     setTransactions((prev) =>
       prev.map((tx) => {
         if (tx.id !== txId) return tx;
-        const allowedParty = getAuthorizedPartyForTransaction(tx);
-        if (party !== allowedParty) {
+        const allowedParty = getAuthorizedPartyForTransaction(tx, actorUserId);
+        if (!allowedParty || party !== allowedParty) {
           return tx;
         }
-        return grantPartyEscrowConsent(tx, party, intermediaries);
+        return grantPartyEscrowConsent(
+          tx,
+          party,
+          intermediaries,
+          actorUserId,
+          'À l’instant'
+        );
       })
     );
   };
 
+  const handleRequestOrConfirmTransactionCancellation = (
+    txId: string,
+    reason?: string
+  ) => {
+    if (!actorUserId) return;
+    const targetTx = transactions.find((t) => t.id === txId);
+    if (!targetTx) return;
+    if (!canCancelTransaction(targetTx, actorUserId).allowed) {
+      return;
+    }
+
+    const updatedTx = requestOrConfirmTransactionCancellation(
+      targetTx,
+      actorUserId,
+      reason,
+      'À l’instant'
+    );
+    if (updatedTx === targetTx) return;
+
+    setTransactions((prev) =>
+      prev.map((tx) => (tx.id === txId ? updatedTx : tx))
+    );
+
+    if (updatedTx.status === 'cancelled') {
+      pushNotification(
+        `Transaction ${updatedTx.reference} annulée (2/2)`,
+        `L’annulation a été confirmée par les deux participants. Le propriétaire de l’annonce ${updatedTx.offerId.toUpperCase()} peut la réactiver si elle est toujours valide.`,
+        'transactions'
+      );
+    } else {
+      pushNotification(
+        `Demande d’annulation sur ${updatedTx.reference}`,
+        `En attente de confirmation par l’autre participant pour annuler définitivement la transaction.`,
+        'transactions'
+      );
+    }
+  };
+
   const handleSelectConversation = (convId: string) => {
+    if (!actorUserId) return;
     setActiveConversationId(convId);
     setConversations((prev) =>
       prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c))
@@ -319,6 +686,7 @@ export default function App() {
   };
 
   const handleSendMessage = (convId: string, content: string) => {
+    if (!actorUserId || !currentUser) return;
     setConversations((prev) =>
       prev.map((c) => {
         if (c.id !== convId) return c;
@@ -341,7 +709,8 @@ export default function App() {
   };
 
   const handleUpdateProfile = (patch: Partial<UserProfile>) => {
-    setCurrentUser((prev) => ({ ...prev, ...patch }));
+    if (!actorUserId || !currentUser) return;
+    setCurrentUser((prev) => (prev ? { ...prev, ...patch } : prev));
     setMembers((prev) =>
       prev.map((m) => (m.id === currentUser.id ? { ...m, ...patch } : m))
     );
@@ -367,7 +736,7 @@ export default function App() {
           unreadMessagesCount={unreadMessagesCount}
           onNavigate={handleNavigateModule}
           onOpenHelp={handleOpenHelpInMenu}
-          notifications={notifications}
+          notifications={visibleNotifications}
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
         />
@@ -382,17 +751,26 @@ export default function App() {
           {activeModule !== 'dashboard' && <DemoBanner compact />}
 
           {logoutBannerVisible && (
-            <div className="mb-3 p-3 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/40 text-xs text-[#5EEAD4] flex items-center justify-between gap-3">
+            <div className="mb-3 p-3 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/40 text-xs text-[#5EEAD4] flex flex-wrap items-center justify-between gap-3">
               <span>
-                Session de démonstration réinitialisée. Vous êtes revenu à l’accueil.
+                Session de démonstration fermée (mode visiteur sans identité active). Vous pouvez consulter le Marché P2P ou réactiver la session de démonstration locale.
               </span>
-              <button
-                type="button"
-                onClick={() => setLogoutBannerVisible(false)}
-                className="text-slate-300 hover:text-white font-medium cursor-pointer shrink-0"
-              >
-                Fermer
-              </button>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleActivateDemoSession}
+                  className="px-2.5 py-1 rounded-lg bg-[#2DD4BF] text-[#061022] font-semibold cursor-pointer"
+                >
+                  Activer la session démo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLogoutBannerVisible(false)}
+                  className="text-slate-300 hover:text-white font-medium cursor-pointer"
+                >
+                  Fermer
+                </button>
+              </div>
             </div>
           )}
 
@@ -410,9 +788,10 @@ export default function App() {
           {activeModule === 'marketplace' && (
             <MarketplacePage
               offers={offers}
-              transactions={transactions}
-              members={members}
-              currentUser={currentUser}
+              completedExchangesByMember={completedExchangesByMember}
+              members={publicMembers}
+              currentUser={publicCurrentUser}
+              exchangeRequests={actorUserId ? exchangeRequests : []}
               favoriteOfferIds={favoriteOfferIds}
               favoritesOnly={favoritesMode}
               onSetFavoritesOnly={setFavoritesMode}
@@ -422,6 +801,9 @@ export default function App() {
               onClearPreselectedOffer={() => setSelectedOfferId(null)}
               onClearPreselectedMode={() => setPreselectedMode(null)}
               onContactAuthor={handleContactAuthor}
+              onCreateExchangeRequest={handleCreateExchangeRequest}
+              onGoToTransactions={() => handleNavigateModule('transactions')}
+              onActivateDemoSession={handleActivateDemoSession}
             />
           )}
 
@@ -431,47 +813,67 @@ export default function App() {
               onCreateOffer={handleCreateOffer}
               onGoToMarketplace={() => handleNavigateModule('marketplace')}
               onGoToMyOffers={() => handleNavigateModule('my-offers')}
+              onActivateDemoSession={handleActivateDemoSession}
             />
           )}
 
           {activeModule === 'my-offers' && (
             <MyOffersPage
               offers={offers}
-              currentUserId={currentUser.id}
+              exchangeRequests={actorUserId ? exchangeRequests : []}
+              transactions={visibleTransactions}
+              currentUserId={actorUserId || ''}
               onToggleOfferStatus={handleToggleOfferStatus}
               onUpdateOffer={handleUpdateOffer}
               onDeleteOffer={handleDeleteOffer}
+              onAcceptRequest={handleAcceptExchangeRequest}
+              onRejectRequest={handleRejectExchangeRequest}
+              onOpenTransaction={(txId) => {
+                setSelectedTxId(txId);
+                handleNavigateModule('transactions');
+              }}
               onNavigatePublish={() => handleNavigateModule('publish')}
+              onActivateDemoSession={handleActivateDemoSession}
             />
           )}
 
           {activeModule === 'transactions' && (
             <TransactionsPage
-              transactions={transactions}
+              transactions={visibleTransactions}
+              exchangeRequests={actorUserId ? exchangeRequests : []}
               intermediaries={intermediaries}
-              currentUserFullName={currentUser.fullName}
+              currentUserId={actorUserId || ''}
+              currentUserFullName={currentUser?.fullName || ''}
               selectedTxId={selectedTxId}
               onAddProof={handleAddProof}
               onConfirmReceipt={handleConfirmReceipt}
               onGrantEscrowConsent={handleGrantEscrowConsent}
+              onRequestOrConfirmCancellation={
+                handleRequestOrConfirmTransactionCancellation
+              }
+              onCancelExchangeRequest={handleCancelExchangeRequest}
+              onActivateDemoSession={handleActivateDemoSession}
             />
           )}
 
           {activeModule === 'messaging' && (
             <MessagingPage
-              conversations={conversations}
+              conversations={visibleConversations}
               activeConversationId={activeConversationId}
+              isAuthenticated={Boolean(actorUserId)}
               onSelectConversation={handleSelectConversation}
               onSendMessage={handleSendMessage}
+              onActivateDemoSession={handleActivateDemoSession}
             />
           )}
 
           {activeModule === 'account' && (
             <AccountPage
               currentUser={currentUser}
-              transactions={transactions}
+              transactions={visibleTransactions}
               onUpdateProfile={handleUpdateProfile}
               onLogout={handleLogoutDemo}
+              onActivateDemoSession={handleActivateDemoSession}
             />
           )}
 
@@ -481,8 +883,8 @@ export default function App() {
               activeExchangesCount={activeExchangesCount}
               favoritesCount={favoriteOfferIds.length}
               unreadMessagesCount={unreadMessagesCount}
-              notifications={notifications}
-              preferredLanguage={currentUser.preferredLanguage}
+              notifications={visibleNotifications}
+              preferredLanguage={currentUser?.preferredLanguage || 'fr'}
               appPreferences={appPreferences}
               requestedSubView={menuRequestedSubView}
               resetSignal={menuResetSignal}
@@ -511,7 +913,7 @@ export default function App() {
 
       <CorisBotWidget
         offers={offers}
-        transactions={transactions}
+        completedExchangesByMember={completedExchangesByMember}
         onViewOffer={handleViewOfferFromBot}
         onNavigate={handleNavigateModule}
       />

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -21,10 +21,11 @@ import {
 import type { ContactPrivacy, Transaction, UserProfile } from '../types/coris';
 
 interface AccountPageProps {
-  currentUser: UserProfile;
+  currentUser: UserProfile | null;
   transactions: Transaction[];
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
   onLogout: () => void;
+  onActivateDemoSession?: () => void;
 }
 
 const inputCls =
@@ -68,20 +69,66 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   transactions,
   onUpdateProfile,
   onLogout,
+  onActivateDemoSession,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [fullName, setFullName] = useState(currentUser.fullName);
-  const [email, setEmail] = useState(currentUser.email);
-  const [phone, setPhone] = useState(currentUser.phone);
-  const [country, setCountry] = useState(currentUser.country);
-  const [city, setCity] = useState(currentUser.city);
-  const [bio, setBio] = useState(currentUser.bio);
+  const [fullName, setFullName] = useState(currentUser?.fullName || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [country, setCountry] = useState(currentUser?.country || 'Côte d’Ivoire');
+  const [city, setCity] = useState(currentUser?.city || '');
+  const [bio, setBio] = useState(currentUser?.bio || '');
   const [contactPrivacy, setContactPrivacy] = useState<ContactPrivacy>(
-    currentUser.contactPrivacy
+    currentUser?.contactPrivacy === 'internal_only'
+      ? 'internal_only'
+      : 'accepted_transaction_only'
   );
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    setFullName(currentUser.fullName);
+    setEmail(currentUser.email);
+    setPhone(currentUser.phone);
+    setCountry(currentUser.country);
+    setCity(currentUser.city);
+    setBio(currentUser.bio);
+    setContactPrivacy(
+      currentUser.contactPrivacy === 'internal_only'
+        ? 'internal_only'
+        : 'accepted_transaction_only'
+    );
+  }, [currentUser]);
+
+  if (!currentUser) {
+    return (
+      <div className="space-y-5" data-testid="account-page">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">Mon compte</h1>
+          <p className="text-sm text-slate-300 mt-1">
+            Aucune session active (mode visiteur non authentifié).
+          </p>
+        </div>
+
+        <Card title="Session non connectée">
+          <div className="space-y-4 text-sm text-slate-200">
+            <p className="leading-relaxed">
+              Vous naviguez actuellement en mode visiteur sans identité active. L’authentification réelle Supabase Auth n’est pas encore branchée ; en tant que visiteur, vous pouvez consulter le Marché P2P mais aucune action membre ou transactionnelle n’est autorisée.
+            </p>
+            {onActivateDemoSession && (
+              <div>
+                <Button variant="primary" onClick={onActivateDemoSession}>
+                  Activer la session de démonstration locale
+                </Button>
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const initials = currentUser.fullName
     .split(' ')
@@ -92,7 +139,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     .toUpperCase();
 
   const completedCount = getConfirmedCompletedExchangesCount(
-    currentUser.fullName,
+    currentUser.id,
     transactions
   );
   const completedLabel = formatCompletedExchangesLabel(completedCount);
@@ -419,17 +466,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
               className={inputCls}
             >
               <option value="internal_only">
-                Messagerie interne CORIS uniquement
+                Messagerie interne CORIS uniquement (coordonnées jamais partagées)
               </option>
-              <option value="verified_members">
-                Messagerie interne · Téléphone visible aux membres actifs
-              </option>
-              <option value="phone_visible">
-                Messagerie interne et numéro de téléphone visibles
+              <option value="accepted_transaction_only">
+                Messagerie interne · Coordonnées privées partagées uniquement après transaction acceptée
               </option>
             </select>
             <p className="text-xs text-slate-400 mt-1.5">
-              Détermine comment vos coordonnées apparaissent sur vos échanges et profil membre.
+              Vos coordonnées privées ne sont jamais affichées publiquement sur le Marché. Elles restent protégées jusqu’à une transaction officiellement acceptée et non annulée.
             </p>
           </div>
 
@@ -446,10 +490,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-sm font-semibold text-white">
-              Session du compte
+              {currentUser.isDemo && !currentUser.authUserId
+                ? 'Session de démonstration locale (non authentifiée Supabase Auth)'
+                : 'Session du compte'}
             </div>
             <div className="text-xs text-slate-300 mt-0.5">
-              Fermer votre session actuelle sur cet appareil.
+              {currentUser.isDemo && !currentUser.authUserId
+                ? 'Ce compte simule localement un profil membre en attendant le branchement Supabase Auth. Fermez cette session pour passer en mode visiteur.'
+                : 'Fermer votre session actuelle sur cet appareil.'}
             </div>
           </div>
           <Button

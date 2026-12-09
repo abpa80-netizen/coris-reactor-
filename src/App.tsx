@@ -99,7 +99,9 @@ export default function App() {
     }
 
     let active = true;
+    let latestSessionTask = 0;
     const applySession = (session: import('@supabase/supabase-js').Session | null) => {
+      const taskId = ++latestSessionTask;
       if (!session) {
         if (active) {
           setCurrentUser(null);
@@ -115,7 +117,7 @@ export default function App() {
           .eq('id', session.user.id)
           .maybeSingle();
 
-        if (!active) return;
+        if (!active || taskId !== latestSessionTask) return;
         if (error) {
           console.error('Impossible de charger le profil membre:', error.message);
           setCurrentUser(null);
@@ -152,7 +154,10 @@ export default function App() {
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      applySession(session);
+      // Laisser le callback Auth se terminer avant toute requête Supabase supplémentaire.
+      Promise.resolve().then(() => {
+        if (active) applySession(session);
+      });
     });
 
     return () => {

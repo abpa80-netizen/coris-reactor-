@@ -52,6 +52,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo: window.location.origin,
             data: {
               display_name: fullName.trim(),
               country,

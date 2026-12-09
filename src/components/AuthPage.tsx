@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -13,12 +13,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [country, setCountry] = useState('Maroc');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const inputClass = 'w-full h-11 px-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]';
+
+  const switchMode = (nextMode: 'login' | 'signup') => {
+    setMode(nextMode);
+    setError('');
+    setNotice('');
+    setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -33,9 +46,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
       setError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
-    if (mode === 'signup' && !fullName.trim()) {
-      setError('Veuillez saisir votre nom complet.');
-      return;
+    if (mode === 'signup') {
+      if (!fullName.trim()) {
+        setError('Veuillez saisir votre nom complet.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Les deux mots de passe ne correspondent pas.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -52,7 +71,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: window.location.origin,
             data: {
               display_name: fullName.trim(),
               country,
@@ -63,12 +81,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
         if (data.session) {
           onAuthenticated();
         } else {
-          setNotice('Votre compte a été créé. Consultez votre courriel pour confirmer votre adresse avant de vous connecter.');
+          setNotice('Le compte a été créé, mais Supabase demande encore une confirmation. Dans Supabase, désactivez « Confirm email » pour autoriser la connexion immédiate.');
           setMode('login');
+          setPassword('');
+          setConfirmPassword('');
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Une erreur est survenue. Réessayez.');
+      const message = err instanceof Error ? err.message : 'Une erreur est survenue. Réessayez.';
+      if (/invalid login credentials/i.test(message)) {
+        setError('E-mail ou mot de passe incorrect.');
+      } else if (/email not confirmed/i.test(message)) {
+        setError('Cette adresse e-mail doit encore être confirmée. Désactivez « Confirm email » dans Supabase pour le lancement du MVP.');
+      } else {
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -86,10 +113,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
 
       <Card>
         <div className="flex gap-2 p-1 rounded-xl bg-[#060E1F] border border-white/10 mb-5">
-          <button type="button" onClick={() => { setMode('login'); setError(''); setNotice(''); }} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'login' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
+          <button type="button" onClick={() => switchMode('login')} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'login' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
             Connexion
           </button>
-          <button type="button" onClick={() => { setMode('signup'); setError(''); setNotice(''); }} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'signup' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
+          <button type="button" onClick={() => switchMode('signup')} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'signup' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
             Créer un compte
           </button>
         </div>
@@ -118,13 +145,31 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated }) => {
             </>
           )}
           <div>
-            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1.5">Adresse courriel</label>
+            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1.5">Adresse e-mail</label>
             <div className="relative"><Mail className="absolute left-3 top-3 w-4 h-4 text-slate-400" /><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className={`${inputClass} pl-10`} placeholder="nom@exemple.com" /></div>
           </div>
           <div>
             <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300 mb-1.5">Mot de passe</label>
-            <div className="relative"><LockKeyhole className="absolute left-3 top-3 w-4 h-4 text-slate-400" /><input id="auth-password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={8} value={password} onChange={e => setPassword(e.target.value)} className={`${inputClass} pl-10`} placeholder="8 caractères minimum" /></div>
+            <div className="relative">
+              <LockKeyhole className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+              <input id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={8} value={password} onChange={e => setPassword(e.target.value)} className={`${inputClass} pl-10 pr-11`} placeholder="8 caractères minimum" />
+              <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} className="absolute right-3 top-2.5 text-slate-400 hover:text-white">
+                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
+          {mode === 'signup' && (
+            <div>
+              <label htmlFor="auth-confirm-password" className="block text-xs font-medium text-slate-300 mb-1.5">Confirmer le mot de passe</label>
+              <div className="relative">
+                <LockKeyhole className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                <input id="auth-confirm-password" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className={`${inputClass} pl-10 pr-11`} placeholder="Saisissez à nouveau le mot de passe" />
+                <button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? 'Masquer la confirmation' : 'Afficher la confirmation'} className="absolute right-3 top-2.5 text-slate-400 hover:text-white">
+                  {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
+              </div>
+            </div>
+          )}
           <Button type="submit" variant="primary" disabled={loading || !isSupabaseConfigured}>
             {loading ? 'Veuillez patienter…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
           </Button>

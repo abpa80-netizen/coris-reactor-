@@ -47,7 +47,7 @@ import type {
 
 interface PublishOfferPageProps {
   currentUser: UserProfile | null;
-  onCreateOffer: (newOffer: Offer) => void;
+  onCreateOffer: (newOffer: Offer) => Promise<void>;
   onGoToMarketplace: () => void;
   onGoToMyOffers: () => void;
   onActivateDemoSession?: () => void;
@@ -244,6 +244,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const resolvedAvailable = useMemo(() => buildAssetLeg(availableLeg), [availableLeg]);
   const resolvedWantedOptions: WantedOption[] = useMemo(
@@ -427,7 +428,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -537,8 +538,15 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       isDemo: true,
     };
 
-    onCreateOffer(newOffer);
-    setSubmittedOffer(newOffer);
+    setIsSubmitting(true);
+    try {
+      await onCreateOffer(newOffer);
+      setSubmittedOffer({ ...newOffer, isDemo: false });
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Une erreur est survenue pendant la publication.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!currentUser) {

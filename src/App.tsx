@@ -704,23 +704,89 @@ export default function App() {
     await loadMarketplaceOffers();
   };
 
-  const handleUpdateOffer = (offerId: string, patch: Partial<Offer>) => {
-    if (!actorUserId) return;
+  const handleUpdateOffer = async (offerId: string, patch: Partial<Offer>) => {
+    if (!supabase || !actorUserId) return;
     const target = offers.find((o) => o.id === offerId);
-    if (!target) return;
-    if (!canUpdateOffer(target, transactions, actorUserId).allowed) {
+    if (!target || !canUpdateOffer(target, transactions, actorUserId).allowed) return;
+
+    const { data: assets, error: assetsError } = await supabase
+      .from('assets').select('id, symbol, name, network, partner:partners(name)').eq('is_active', true);
+    if (assetsError) {
+      console.error('Catalogue indisponible pour modifier l’annonce:', assetsError.message);
       return;
     }
-    const {
-      id: _ignoredId,
-      authorId: _ignoredAuthorId,
-      ownerId: _ignoredOwnerId,
-      status: _ignoredStatus,
-      ...safePatch
-    } = patch;
-    setOffers((prev) =>
-      prev.map((o) => (o.id === offerId ? { ...o, ...safePatch } : o))
-    );
+    const resolveAssetId = (leg: OfferAssetLeg): string => {
+      const partnerName = leg.partnerId
+        ? leg.category === 'Reactor' ? 'REACTOR'
+          : leg.category === 'MLC' ? 'MLC'
+          : leg.displayLabel
+        : null;
+      const symbol = leg.category === 'Reactor' ? 'RCT'
+        : leg.category === 'MLC' ? 'MLC'
+        : leg.category === 'USDT' ? 'USDT'
+        : leg.category === 'USDC' ? 'USDC'
+        : leg.category === 'Fiat' ? leg.unit
+        : leg.confirmedSymbol || null;
+      const match = (assets || []).find((asset: any) => partnerName
+        ? asset.partner?.name === partnerName
+          && (symbol ? String(asset.symbol || '').toUpperCase() === symbol.toUpperCase() : !asset.symbol)
+          && (asset.network || null) === (leg.network || null)
+        : String(asset.symbol || '').toUpperCase() === String(symbol || '').toUpperCase()
+          && (asset.network || null) === (leg.network || null));
+      if (!match) throw new Error('Actif introuvable dans le catalogue CORIS : ' + leg.displayLabel);
+      return match.id;
+    };
+
+    const parentPatch: Record<string, unknown> = {};
+    if (patch.available?.amount !== undefined) parentPatch.available_amount = patch.available.amount;
+    if (patch.terms !== undefined) {
+      parentPatch.terms = patch.terms;
+      parentPatch.description = patch.terms;
+    }
+    if (Object.keys(parentPatch).length > 0) {
+      const { error } = await supabase.from('offers').update({
+        ...parentPatch, updated_at: new Date().toISOString(),
+      }).eq('id', offerId).eq('owner_id', actorUserId);
+      if (error) {
+        console.error('Modification de l’annonce impossible:', error.message);
+        return;
+      }
+    }
+
+    if (patch.wantedOptions) {
+      const wantedRows = patch.wantedOptions.map((option) => ({
+        offer_id: offerId, wanted_asset: resolveAssetId(option), wanted_amount: option.amount,
+      }));
+      const { error: deleteError } = await supabase.from('offer_wanted_options').delete().eq('offer_id', offerId);
+      if (deleteError) {
+        console.error('Impossible de remplacer les options recherchées:', deleteError.message);
+        return;
+      }
+      const { error: insertError } = await supabase.from('offer_wanted_options').insert(wantedRows);
+      if (insertError) {
+        console.error('Impossible d’enregistrer les options recherchées:', insertError.message);
+        return;
+      }
+    }
+
+    if (patch.paymentMethods) {
+      const { error: deleteError } = await supabase.from('offer_transfer_methods').delete().eq('offer_id', offerId);
+      if (deleteError) {
+        console.error('Impossible de remplacer les moyens de transfert:', deleteError.message);
+        return;
+      }
+      const methodRows = patch.paymentMethods.map((method) => ({
+        offer_id: offerId, method_name: method, private_details: null,
+      }));
+      if (methodRows.length > 0) {
+        const { error: insertError } = await supabase.from('offer_transfer_methods').insert(methodRows);
+        if (insertError) {
+          console.error('Impossible d’enregistrer les moyens de transfert:', insertError.message);
+          return;
+        }
+      }
+    }
+    await loadMarketplaceOffers();
   };
 
   const handleDeleteOffer = async (offerId: string) => {

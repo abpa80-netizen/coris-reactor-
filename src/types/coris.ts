@@ -284,7 +284,7 @@ export interface Conversation {
   unreadCount: number;
   lastMessageAt: string;
   messages: ChatMessage[];
-  isDemo: true;
+  isDemo: false;
 }
 
 export interface NotificationItem {

@@ -77,7 +77,7 @@ function mapDatabaseAssetLeg(asset: any, amount: number, id?: string): OfferAsse
   const assetType: AssetType = category === 'Reactor' ? 'Reactor'
     : category === 'MLC' ? 'MLC' : 'Devise externe';
   const displayLabel = partnerName
-    ? (symbol ? (partnerName === 'REACTOR' ? 'Reactor (' + symbol + ')' : partnerName + ' (' + symbol + ')') : partnerName)
+    ? (symbol ? (partnerName === 'REACTOR' ? 'Reactor (' + symbol + ')' : partnerName === 'MLC' ? 'MLC' : partnerName + ' (' + symbol + ')') : partnerName)
     : (network ? symbol + ' (' + network + ')' : symbol || asset?.name || 'Actif');
   return {
     ...(id ? { id } : {}), category, assetType, amount: Number(amount) || 0,
@@ -101,7 +101,7 @@ function mapDatabaseOffer(row: any): Offer {
     available, wantedOptions, country: row.country, paymentMethods: [],
     transactionMode: row.mode === 'optional_escrow' ? 'escrow_optional' : 'p2p_direct',
     terms: row.terms || row.description || '', contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
-    status: row.status === 'paused' ? 'paused' : row.status === 'closed' ? 'closed' : 'active',
+    status: row.status === 'active' ? 'active' : row.status === 'paused' ? 'paused' : 'closed',
     createdAt: row.created_at, expiresAt: row.expires_at || undefined,
     validUntil: row.expires_at || undefined, requestsCount: 0, isDemo: false,
   };
@@ -482,121 +482,23 @@ export default function App() {
   };
 
   // La messagerie interne reste strictement distincte des demandes officielles et des transactions.
-  const handleContactAuthor = (offer: Offer, selectedOption?: WantedOption) => {
-    if (!actorUserId || !currentUser) {
+  const handleContactAuthor = (_offer: Offer, _selectedOption?: WantedOption) => {
+    if (!actorUserId) {
       setActiveModule('account');
       return;
     }
-
-    const offerOwnerId = getOfferOwnerId(offer);
-    const chosenOption = selectedOption || offer.wantedOptions[0];
-    const optionIndex = chosenOption
-      ? offer.wantedOptions.findIndex((o) => o.id === chosenOption.id) + 1
-      : 1;
-    const optionSummary = chosenOption
-      ? `Option ${optionIndex > 0 ? optionIndex : 1} : ${formatNumber(chosenOption.amount)} ${chosenOption.displayLabel}`
-      : 'Option à préciser';
-    const offerRef = offer.id.toUpperCase();
-    const introText = `Bonjour ${offer.authorName}, concernant votre annonce ${offerRef} (${formatNumber(offer.available.amount)} ${offer.available.displayLabel} disponibles · ${offer.country}), je suis intéressé(e) par : ${optionSummary}.`;
-
-    const existing = conversations.find(
-      (c) => c.peerId && c.peerId === offerOwnerId
-    );
-    if (existing) {
-      setActiveConversationId(existing.id);
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === existing.id
-            ? {
-                ...c,
-                peerId: c.peerId || offerOwnerId,
-                offerId: offer.id,
-                unreadCount: 0,
-                relatedReference: `${offerRef} · ${optionSummary}`,
-                lastMessageAt: 'À l’instant',
-                messages: [
-                  ...c.messages,
-                  {
-                    id: `msg-${Date.now()}`,
-                    senderName: currentUser.fullName,
-                    isCurrentUser: true,
-                    content: introText,
-                    sentAt: 'À l’instant',
-                  },
-                ],
-              }
-            : c
-        )
-      );
-    } else {
-      const newConv: Conversation = {
-        id: `conv-${Date.now()}`,
-        peerId: offerOwnerId,
-        peerName: offer.authorName,
-        peerCountry: offer.country,
-        peerVerified: offer.authorVerified,
-        offerId: offer.id,
-        relatedReference: `${offerRef} · ${optionSummary}`,
-        unreadCount: 0,
-        lastMessageAt: 'À l’instant',
-        messages: [
-          {
-            id: `msg-${Date.now()}`,
-            senderName: currentUser.fullName,
-            isCurrentUser: true,
-            content: introText,
-            sentAt: 'À l’instant',
-          },
-        ],
-        isDemo: true,
-      };
-      setConversations((prev) => [newConv, ...prev]);
-      setActiveConversationId(newConv.id);
-    }
-    setFavoritesMode(false);
+    // Aucune conversation locale fictive : la messagerie sera ouverte après son raccordement persistant.
     setActiveModule('messaging');
   };
 
-  const handleCreateExchangeRequest = (params: {
+  const handleCreateExchangeRequest = (_params: {
     offer: Offer;
     selectedOption: WantedOption;
     proposedPaymentMethod: string;
     message?: string;
   }): { ok: boolean; reason?: string; request?: ExchangeRequest } => {
-    if (!actorUserId || !currentUser) {
-      return {
-        ok: false,
-        reason:
-          'Connectez-vous à votre compte CORIS REACTOR pour envoyer une demande d’échange.',
-      };
-    }
-
-    const result = createExchangeRequest({
-      offer: params.offer,
-      requesterId: actorUserId,
-      requesterName: currentUser.fullName,
-      requesterCountry: currentUser.country,
-      selectedOption: params.selectedOption,
-      proposedPaymentMethod: params.proposedPaymentMethod,
-      message: params.message,
-      existingRequests: exchangeRequests,
-      transactions,
-      nowLabel: 'À l’instant',
-    });
-
-    if (!result.ok) {
-      return { ok: false, reason: result.reason };
-    }
-
-    const nextRequests = [result.request, ...exchangeRequests];
-    setExchangeRequests(nextRequests);
-    setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
-    pushNotification(
-      `Demande d’échange envoyée (${params.offer.id.toUpperCase()})`,
-      `Proposition de ${formatNumber(params.selectedOption.amount)} ${params.selectedOption.displayLabel} en attente de décision de ${params.offer.authorName}. Aucune donnée privée partagée tant qu’elle n’est pas acceptée.`,
-      'transactions'
-    );
-    return { ok: true, request: result.request };
+    if (!actorUserId) return { ok: false, reason: 'Connectez-vous à votre compte CORIS REACTOR.' };
+    return { ok: false, reason: 'Les demandes d’échange sont en cours de raccordement aux données persistantes. Aucune demande fictive n’a été créée.' };
   };
 
   const handleAcceptExchangeRequest = (
@@ -786,26 +688,20 @@ export default function App() {
     await loadMarketplaceOffers();
   };
 
-  const handleToggleOfferStatus = (offerId: string) => {
-    if (!actorUserId) return;
+  const handleToggleOfferStatus = async (offerId: string) => {
+    if (!supabase || !actorUserId) return;
     const target = offers.find((o) => o.id === offerId);
     if (!target || !isOfferOwnedByUser(target, actorUserId)) return;
-
-    if (target.status === 'active') {
-      setOffers((prev) =>
-        prev.map((o) => (o.id === offerId ? { ...o, status: 'paused' } : o))
-      );
+    if (target.status !== 'active' && !canReactivateOffer(target, transactions, actorUserId).allowed) return;
+    const nextStatus = target.status === 'active' ? 'paused' : 'active';
+    const { error } = await supabase.from('offers')
+      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .eq('id', offerId).eq('owner_id', actorUserId);
+    if (error) {
+      console.error('Modification du statut de l’annonce impossible:', error.message);
       return;
     }
-
-    const reactivateCheck = canReactivateOffer(target, transactions, actorUserId);
-    if (!reactivateCheck.allowed) {
-      return;
-    }
-
-    setOffers((prev) =>
-      prev.map((o) => (o.id === offerId ? { ...o, status: 'active' } : o))
-    );
+    await loadMarketplaceOffers();
   };
 
   const handleUpdateOffer = (offerId: string, patch: Partial<Offer>) => {
@@ -827,14 +723,17 @@ export default function App() {
     );
   };
 
-  const handleDeleteOffer = (offerId: string) => {
-    if (!actorUserId) return;
+  const handleDeleteOffer = async (offerId: string) => {
+    if (!supabase || !actorUserId) return;
     const target = offers.find((o) => o.id === offerId);
-    if (!target) return;
-    if (!canDeleteOffer(target, transactions, actorUserId).allowed) {
+    if (!target || !canDeleteOffer(target, transactions, actorUserId).allowed) return;
+    const { error } = await supabase.from('offers').delete()
+      .eq('id', offerId).eq('owner_id', actorUserId);
+    if (error) {
+      console.error('Suppression de l’annonce impossible:', error.message);
       return;
     }
-    setOffers((prev) => prev.filter((o) => o.id !== offerId));
+    await loadMarketplaceOffers();
   };
 
   const handleAddProof = (

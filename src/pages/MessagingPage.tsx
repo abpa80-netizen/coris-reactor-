@@ -52,11 +52,11 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
 
         <EmptyState
           title="Messagerie réservée aux membres disposant d’une session active"
-          description="En mode visiteur non connecté, aucune conversation privée ni messagerie n’est accessible. Activez la session de démonstration locale pour tester la coordination entre membres (authentification Supabase Auth non encore branchée)."
+          description="En mode visiteur non connecté, aucune conversation privée ni messagerie n’est accessible. Connectez-vous à votre compte pour accéder à la messagerie entre membres."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
-                Activer la session de démonstration
+                Se connecter
               </Button>
             ) : undefined
           }

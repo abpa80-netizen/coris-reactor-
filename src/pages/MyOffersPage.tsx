@@ -314,11 +314,11 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
       {!normalizedUserId && (
         <EmptyState
           title="Session membre requise pour gérer vos offres"
-          description="En mode visiteur non connecté, aucune offre personnelle ni demande reçue n’est accessible. Activez la session de démonstration locale pour consulter et gérer vos annonces."
+          description="En mode visiteur non connecté, aucune offre personnelle ni demande reçue n’est accessible. Connectez-vous à votre compte pour consulter et gérer vos annonces."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
-                Activer la session de démonstration
+                Se connecter
               </Button>
             ) : undefined
           }

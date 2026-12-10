@@ -573,7 +573,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               {onActivateDemoSession && (
                 <Button variant="primary" onClick={onActivateDemoSession}>
-                  Activer la session de démonstration
+                  Se connecter
                 </Button>
               )}
               <Button variant="secondary" onClick={onGoToMarketplace}>

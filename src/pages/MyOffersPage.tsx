@@ -51,7 +51,7 @@ interface MyOffersPageProps {
   onDeleteOffer: (offerId: string) => void;
   onAcceptRequest?: (
     requestId: string
-  ) => { ok: boolean; reason?: string; transactionId?: string };
+  ) => Promise<{ ok: boolean; reason?: string; transactionId?: string }>;
   onRejectRequest?: (requestId: string, reason?: string) => void;
   onOpenTransaction?: (txId: string) => void;
   onNavigatePublish: () => void;
@@ -254,14 +254,13 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     setEditingOffer(null);
   };
 
-  const handleAcceptIncoming = (requestId: string) => {
+  const handleAcceptIncoming = async (requestId: string) => {
     if (!onAcceptRequest) return;
-    const res = onAcceptRequest(requestId);
+    const res = await onAcceptRequest(requestId);
     if (res.ok) {
       setActionMessage({
         type: 'success',
-        text: 'Demande acceptée : l’annonce est immédiatement suspendue et la transaction officielle a été créée.',
-        txId: res.transactionId,
+        text: 'Demande acceptée et transaction officielle enregistrée. L’annonce est suspendue.',
       });
     } else {
       setActionMessage({
@@ -314,11 +313,11 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
       {!normalizedUserId && (
         <EmptyState
           title="Session membre requise pour gérer vos offres"
-          description="En mode visiteur non connecté, aucune offre personnelle ni demande reçue n’est accessible. Activez la session de démonstration locale pour consulter et gérer vos annonces."
+          description="En mode visiteur non connecté, aucune offre personnelle ni demande reçue n’est accessible. Connectez-vous à votre compte pour consulter et gérer vos annonces."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
-                Activer la session de démonstration
+                Se connecter
               </Button>
             ) : undefined
           }

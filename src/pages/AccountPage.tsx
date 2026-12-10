@@ -26,6 +26,7 @@ interface AccountPageProps {
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
   onLogout: () => void;
   onActivateDemoSession?: () => void;
+  onTestEmail: () => Promise<{ ok: boolean; message: string }>;
 }
 
 const inputCls =
@@ -70,6 +71,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   onUpdateProfile,
   onLogout,
   onActivateDemoSession,
+  onTestEmail,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -86,6 +88,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   );
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [emailTestLoading, setEmailTestLoading] = useState(false);
+  const [emailTestMessage, setEmailTestMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -444,6 +448,33 @@ export const AccountPage: React.FC<AccountPageProps> = ({
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card title="Test des notifications par e-mail">
+        <div className="space-y-3">
+          <p className="text-sm text-slate-300">
+            Vérifiez l’envoi d’un e-mail à l’adresse du compte CORIS REACTOR connecté.
+            Pour ce test, l’adresse doit être autorisée dans le compte Resend.
+          </p>
+          <div className="text-xs text-slate-400">Compte connecté : <span className="text-white">{currentUser.email}</span></div>
+          {emailTestMessage && <p role="status" className="text-sm text-slate-200">{emailTestMessage}</p>}
+          <div className="flex justify-end">
+            <Button type="button" variant="secondary" disabled={emailTestLoading} onClick={async () => {
+              setEmailTestLoading(true);
+              setEmailTestMessage(null);
+              try {
+                const result = await onTestEmail();
+                setEmailTestMessage(result.message);
+              } catch {
+                setEmailTestMessage('Le test a échoué. Vérifiez la session et les journaux Supabase.');
+              } finally {
+                setEmailTestLoading(false);
+              }
+            }}>
+              {emailTestLoading ? 'Envoi en cours…' : 'Envoyer un e-mail de test'}
+            </Button>
+          </div>
+        </div>
       </Card>
 
       {/* 3. Mes préférences de confidentialité */}

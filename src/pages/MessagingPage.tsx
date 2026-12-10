@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -27,6 +27,12 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
   const activeConv =
     conversations.find((c) => c.id === activeConversationId) || conversations[0];
 
+  useEffect(() => {
+    if (activeConversationId && conversations.some((conversation) => conversation.id === activeConversationId)) {
+      setMobileShowThread(true);
+    }
+  }, [activeConversationId, conversations]);
+
   const handleSelect = (id: string) => {
     if (!isAuthenticated) return;
     onSelectConversation(id);
@@ -52,11 +58,11 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
 
         <EmptyState
           title="Messagerie réservée aux membres disposant d’une session active"
-          description="En mode visiteur non connecté, aucune conversation privée ni messagerie n’est accessible. Activez la session de démonstration locale pour tester la coordination entre membres (authentification Supabase Auth non encore branchée)."
+          description="En mode visiteur non connecté, aucune conversation privée ni messagerie n’est accessible. Connectez-vous à votre compte pour accéder à la messagerie entre membres."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
-                Activer la session de démonstration
+                Se connecter
               </Button>
             ) : undefined
           }

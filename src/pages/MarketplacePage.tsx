@@ -60,7 +60,7 @@ interface MarketplacePageProps {
     selectedOption: WantedOption;
     proposedPaymentMethod: string;
     message?: string;
-  }) => { ok: boolean; reason?: string; request?: ExchangeRequest };
+  }) => Promise<{ ok: boolean; reason?: string; request?: ExchangeRequest }>;
   onGoToTransactions?: () => void;
   onActivateDemoSession?: () => void;
 }
@@ -175,6 +175,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
   const [requestPaymentMethod, setRequestPaymentMethod] = useState<string>('');
   const [requestMessage, setRequestMessage] = useState<string>('');
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -1016,7 +1017,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                           size="sm"
                           onClick={onActivateDemoSession}
                         >
-                          Activer la session de démonstration locale
+                          Se connecter
                         </Button>
                       )}
                     </div>
@@ -1117,36 +1118,44 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                           variant="gold"
                           size="sm"
                           disabled={
+                            requestSubmitting ||
                             !hasValidSession ||
                             !selectedOption ||
                             detailOffer.status !== 'active' ||
                             offerExpired
                           }
                           icon={<Send className="w-3.5 h-3.5" />}
-                          onClick={() => {
-                            if (!selectedOption) return;
-                            const res = onCreateExchangeRequest({
-                              offer: detailOffer,
-                              selectedOption,
-                              proposedPaymentMethod:
-                                requestPaymentMethod || detailOffer.paymentMethods[0] || '',
-                              message: requestMessage,
-                            });
-                            if (res.ok) {
-                              setRequestMessage('');
-                              setRequestFeedback({
-                                type: 'success',
-                                text: 'Demande envoyée (en attente de décision du propriétaire).',
+                          onClick={async () => {
+                            if (!selectedOption || requestSubmitting) return;
+                            setRequestSubmitting(true);
+                            try {
+                              const res = await onCreateExchangeRequest({
+                                offer: detailOffer,
+                                selectedOption,
+                                proposedPaymentMethod:
+                                  requestPaymentMethod || detailOffer.paymentMethods[0] || '',
+                                message: requestMessage,
                               });
-                            } else {
-                              setRequestFeedback({
-                                type: 'error',
-                                text: res.reason || 'Impossible d’envoyer la demande.',
-                              });
+                              if (res.ok) {
+                                setRequestMessage('');
+                                setRequestFeedback({
+                                  type: 'success',
+                                  text: 'Demande enregistrée et envoyée au propriétaire de l’annonce.',
+                                });
+                              } else {
+                                setRequestFeedback({
+                                  type: 'error',
+                                  text: res.reason || 'Impossible d’envoyer la demande.',
+                                });
+                              }
+                            } catch (error) {
+                              setRequestFeedback({ type: 'error', text: error instanceof Error ? error.message : 'Erreur lors de l’enregistrement.' });
+                            } finally {
+                              setRequestSubmitting(false);
                             }
                           }}
                         >
-                          Envoyer une demande d’échange
+                          {requestSubmitting ? 'Enregistrement…' : 'Envoyer une demande d’échange'}
                         </Button>
                       </div>
                     </div>

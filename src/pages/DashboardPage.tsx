@@ -283,9 +283,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </section>
 
-      {/* Compact single-line demo data disclaimer */}
+      {/* Information sur la conservation des fonds */}
       <p className="text-[10.5px] text-center text-slate-400 pt-0.5">
-        Données de démonstration locales · CORIS REACTOR ne conserve jamais les fonds externes.
+        Les informations affichées proviennent des données disponibles dans CORIS REACTOR. La plateforme ne conserve jamais les fonds externes.
       </p>
     </div>
   );

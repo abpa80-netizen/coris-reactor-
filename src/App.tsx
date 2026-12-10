@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileNav } from './components/layout/MobileNav';
-import { DemoBanner } from './components/ui/DemoBanner';
 import { DashboardPage } from './pages/DashboardPage';
 import { MarketplacePage } from './pages/MarketplacePage';
 import { PublishOfferPage } from './pages/PublishOfferPage';
@@ -15,18 +14,8 @@ import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import { AuthPage } from './components/AuthPage';
 import { supabase } from './lib/supabase';
-import {
-  DEMO_CONVERSATIONS,
-  DEMO_CURRENT_USER,
-  DEMO_EXCHANGE_REQUESTS,
-  DEMO_INTERMEDIARIES,
-  DEMO_MEMBERS,
-  DEMO_NOTIFICATIONS,
-  DEMO_OFFERS,
-  DEMO_PLATFORM_SETTINGS,
-  DEMO_TRANSACTIONS,
-  formatNumber,
-} from './data/demoData';
+import { formatNumber, PROTECTED_OFFER_CONTACT_DISPLAY } from './data/demoData';
+import { PARTNERS_CATALOG } from './data/partnersCatalog';
 import { useTranslation } from './i18n/useTranslation';
 import {
   buildCompletedExchangesCountMap,
@@ -58,12 +47,15 @@ import {
   type TransactionParty,
 } from './utils/transactionRules';
 import type {
+  AssetType,
   Conversation,
+  ExchangeAssetCategory,
   ExchangeRequest,
   Intermediary,
   ModuleId,
   NotificationItem,
   Offer,
+  OfferAssetLeg,
   PlatformSettings,
   PublicMemberSummary,
   Transaction,
@@ -72,6 +64,49 @@ import type {
   UserProfile,
   WantedOption,
 } from './types/coris';
+
+function mapDatabaseAssetLeg(asset: any, amount: number, id?: string): OfferAssetLeg & { id?: string } {
+  const partnerName = asset?.partner?.name as string | undefined;
+  const partner = PARTNERS_CATALOG.find((item) => item.officialName === partnerName);
+  const symbol = (asset?.symbol as string | null) || null;
+  const network = (asset?.network as string | null) || undefined;
+  const category: ExchangeAssetCategory = symbol === 'RCT' ? 'Reactor'
+    : symbol === 'MLC' ? 'MLC'
+    : symbol === 'USDT' ? 'USDT'
+    : symbol === 'USDC' ? 'USDC'
+    : partner ? 'Partner' : 'Fiat';
+  const assetType: AssetType = category === 'Reactor' ? 'Reactor'
+    : category === 'MLC' ? 'MLC' : 'Devise externe';
+  const displayLabel = partnerName
+    ? (symbol ? (partnerName === 'REACTOR' ? 'Reactor (' + symbol + ')' : partnerName + ' (' + symbol + ')') : partnerName)
+    : (network ? symbol + ' (' + network + ')' : symbol || asset?.name || 'Actif');
+  return {
+    ...(id ? { id } : {}), category, assetType, amount: Number(amount) || 0,
+    unit: symbol || 'unités', ...(network ? { network: network as any } : {}),
+    displayLabel, ...(partner ? { partnerId: partner.id, logoPath: partner.logoPath } : {}),
+    confirmedSymbol: symbol,
+  };
+}
+
+function mapDatabaseOffer(row: any): Offer {
+  const available = mapDatabaseAssetLeg(row.available, Number(row.available_amount));
+  const wantedOptions: WantedOption[] = (row.wantedOptions || []).map((option: any) => ({
+    ...mapDatabaseAssetLeg(option.asset, Number(option.wanted_amount), option.id), id: option.id,
+  }));
+  const owner = row.owner || {};
+  return {
+    id: row.id, authorId: row.owner_id, ownerId: row.owner_id,
+    authorName: owner.display_name || 'Membre CORIS', authorCountry: owner.country || row.country,
+    authorVerified: false, authorCompletedCount: Number(owner.completed_exchanges) || 0,
+    assetType: available.assetType, assetLabel: formatNumber(available.amount) + ' ' + available.displayLabel,
+    available, wantedOptions, country: row.country, paymentMethods: [],
+    transactionMode: row.mode === 'optional_escrow' ? 'escrow_optional' : 'p2p_direct',
+    terms: row.terms || row.description || '', contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
+    status: row.status === 'paused' ? 'paused' : row.status === 'closed' ? 'closed' : 'active',
+    createdAt: row.created_at, expiresAt: row.expires_at || undefined,
+    validUntil: row.expires_at || undefined, requestsCount: 0, isDemo: false,
+  };
+}
 
 export default function App() {
   const { t } = useTranslation();
@@ -82,16 +117,16 @@ export default function App() {
 
   // L'identité membre provient exclusivement de Supabase Auth.
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
-  const [members, setMembers] = useState<UserProfile[]>(DEMO_MEMBERS);
-  const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS);
-  const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>(
-    DEMO_EXCHANGE_REQUESTS
-  );
-  const [transactions, setTransactions] = useState<Transaction[]>(DEMO_TRANSACTIONS);
-  const [intermediaries, setIntermediaries] = useState<Intermediary[]>(DEMO_INTERMEDIARIES);
-  const [conversations, setConversations] = useState<Conversation[]>(DEMO_CONVERSATIONS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(DEMO_NOTIFICATIONS);
-  const [, setSettings] = useState<PlatformSettings>(DEMO_PLATFORM_SETTINGS);
+  // Aucune donnée fictive n'est injectée dans les espaces membres.
+  const [members, setMembers] = useState<UserProfile[]>([]);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [offersLoading, setOffersLoading] = useState(true);
+  const [offersLoadError, setOffersLoadError] = useState('');
+  const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [intermediaries, setIntermediaries] = useState<Intermediary[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
     if (!supabase) {
@@ -170,6 +205,49 @@ export default function App() {
     };
   }, []);
 
+  // Le marché charge les annonces réelles enregistrées dans Supabase.
+  const loadMarketplaceOffers = async () => {
+    if (!supabase) { setOffersLoadError('Connexion à la base de données indisponible.'); setOffersLoading(false); return; }
+    const { data, error } = await supabase.from('offers').select(
+      'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
+      'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
+      'owner:profiles!offers_owner_id_fkey(id, display_name, country, completed_exchanges, contact_privacy), ' +
+      'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))'
+    ).eq('status', 'active').or('expires_at.is.null,expires_at.gt.' + new Date().toISOString()).order('created_at', { ascending: false });
+    if (error) {
+      console.error('Chargement des annonces Supabase impossible:', error.message);
+      setOffersLoadError('Impossible de charger les annonces réelles. Réessayez dans quelques instants.');
+      setOffersLoading(false); return;
+    }
+    const rows = data || [];
+    setOffers(rows.map(mapDatabaseOffer));
+    setOffersLoadError(''); setOffersLoading(false);
+    const profileMap = new Map<string, UserProfile>();
+    for (const row of rows as any[]) {
+      const owner = row.owner;
+      if (!owner?.id || profileMap.has(owner.id)) continue;
+      profileMap.set(owner.id, {
+        id: owner.id, authUserId: owner.id, fullName: owner.display_name || 'Membre CORIS',
+        handle: 'CR-' + String(owner.id).slice(0, 6).toUpperCase(), email: '', phone: '',
+        country: owner.country || row.country || '', city: '', role: 'member',
+        verificationStatus: 'unverified', kycLevel: 'Non vérifié (déclaratif)', joinedAt: '',
+        completedExchanges: Number(owner.completed_exchanges) || 0, preferredLanguage: 'fr',
+        contactPrivacy: owner.contact_privacy === 'private' ? 'internal_only' : 'accepted_transaction_only',
+        bio: '', isDemo: false,
+      });
+    }
+    setMembers(Array.from(profileMap.values()));
+  };
+
+  useEffect(() => {
+    void loadMarketplaceOffers();
+    if (!supabase) return;
+    const channel = supabase.channel('coris-marketplace-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'offers' }, () => { void loadMarketplaceOffers(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
+
   // Après une connexion réussie, relire explicitement la session et construire l'identité membre.
   // Cela évite de dépendre uniquement de l'événement SIGNED_IN pour mettre à jour l'interface.
   const handleAuthenticated = async () => {
@@ -221,14 +299,12 @@ export default function App() {
   };
 
   // Favorites & cross-module navigation context
-  const [favoriteOfferIds, setFavoriteOfferIds] = useState<string[]>(['off-06', 'off-07']);
+  const [favoriteOfferIds, setFavoriteOfferIds] = useState<string[]>([]);
   const [favoritesMode, setFavoritesMode] = useState(false);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [preselectedMode, setPreselectedMode] = useState<TransactionMode | null>(null);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
-  const [activeConversationId, setActiveConversationId] = useState<string>(
-    DEMO_CONVERSATIONS[0].id
-  );
+  const [activeConversationId, setActiveConversationId] = useState<string>('');
   const [menuRequestedSubView, setMenuRequestedSubView] = useState<MenuSubView | null>(null);
   const [menuResetSignal, setMenuResetSignal] = useState(0);
   const [appPreferences, setAppPreferences] = useState<AppPreferences>({
@@ -690,6 +766,7 @@ export default function App() {
       isDemo: false,
     };
     setOffers((prev) => [persistedOffer, ...prev]);
+    await loadMarketplaceOffers();
   };
 
   const handleToggleOfferStatus = (offerId: string) => {
@@ -951,32 +1028,6 @@ export default function App() {
               : 'px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10 space-y-5'
           }`}
         >
-          {activeModule !== 'dashboard' && <DemoBanner compact />}
-
-          {logoutBannerVisible && (
-            <div className="mb-3 p-3 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/40 text-xs text-[#5EEAD4] flex flex-wrap items-center justify-between gap-3">
-              <span>
-                Session de démonstration fermée (mode visiteur sans identité active). Vous pouvez consulter le Marché P2P ou réactiver la session de démonstration locale.
-              </span>
-              <div className="flex items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleActivateDemoSession}
-                  className="px-2.5 py-1 rounded-lg bg-[#2DD4BF] text-[#061022] font-semibold cursor-pointer"
-                >
-                  Activer la session démo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLogoutBannerVisible(false)}
-                  className="text-slate-300 hover:text-white font-medium cursor-pointer"
-                >
-                  Fermer
-                </button>
-              </div>
-            </div>
-          )}
-
           {activeModule === 'dashboard' && (
             <DashboardPage
               offers={offers}
@@ -1008,6 +1059,8 @@ export default function App() {
               onGoToTransactions={() => handleNavigateModule('transactions')}
               onActivateDemoSession={handleActivateDemoSession}
             />
+            {offersLoading && <p className="text-xs text-slate-400">Chargement des annonces du marché…</p>}
+            {offersLoadError && <p role="alert" className="text-xs text-rose-300">{offersLoadError}</p>}
           )}
 
           {activeModule === 'publish' && (

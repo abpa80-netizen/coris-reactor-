@@ -207,20 +207,17 @@ export default function App() {
   // Le marché charge les annonces réelles enregistrées dans Supabase.
   const loadMarketplaceOffers = async () => {
     if (!supabase) { setOffersLoadError('Connexion à la base de données indisponible.'); setOffersLoading(false); return; }
-    const { data: sessionData } = await supabase.auth.getSession();
-    let offerQuery = supabase.from('offers').select(
-      'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
-      'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
-      'owner:profiles!offers_owner_id_fkey(id, display_name, country, completed_exchanges, contact_privacy), ' +
-      'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))'
-    );
-    if (sessionData.session?.user.id) {
-      offerQuery = offerQuery.or('status.eq.active,owner_id.eq.' + sessionData.session.user.id);
-    } else {
-      offerQuery = offerQuery.eq('status', 'active');
-    }
-    const { data, error } = await offerQuery
-      .or('expires_at.is.null,expires_at.gt.' + new Date().toISOString())
+    // Le marché public ne doit dépendre ni du compte connecté ni d'un filtre OR multiple.
+    // La politique RLS offers_visible_or_owner_read masque déjà les annonces expirées.
+    const { data, error } = await supabase
+      .from('offers')
+      .select(
+        'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
+        'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
+        'owner:profiles!offers_owner_id_fkey(id, display_name, country, completed_exchanges, contact_privacy), ' +
+        'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:assets_partner_id_fkey(name)))'
+      )
+      .eq('status', 'active')
       .order('created_at', { ascending: false });
     if (error) {
       console.error('Chargement des annonces Supabase impossible:', error.message);

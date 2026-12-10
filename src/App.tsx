@@ -214,7 +214,6 @@ export default function App() {
       .select(
         'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
         'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
-        'owner:profiles!offers_owner_id_fkey(id, display_name, country, completed_exchanges, contact_privacy), ' +
         'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))'
       )
       .eq('status', 'active')
@@ -225,10 +224,28 @@ export default function App() {
       setOffersLoading(false); return;
     }
     const rows = data || [];
-    setOffers(rows.map(mapDatabaseOffer));
+    const ownerIds = Array.from(new Set(rows.map((row: any) => row.owner_id).filter(Boolean)));
+    let publicOwners: any[] = [];
+    if (ownerIds.length > 0) {
+      const { data: ownerRows, error: ownersError } = await supabase
+        .from('public_member_profiles')
+        .select('id, display_name, country, completed_exchanges')
+        .in('id', ownerIds);
+      if (ownersError) {
+        console.error('Chargement des profils publics des annonceurs impossible:', ownersError.message);
+      } else {
+        publicOwners = ownerRows || [];
+      }
+    }
+    const ownerMap = new Map(publicOwners.map((owner: any) => [owner.id, owner]));
+    const rowsWithOwners = rows.map((row: any) => ({
+      ...row,
+      owner: ownerMap.get(row.owner_id) || null,
+    }));
+    setOffers(rowsWithOwners.map(mapDatabaseOffer));
     setOffersLoadError(''); setOffersLoading(false);
     const profileMap = new Map<string, UserProfile>();
-    for (const row of rows as any[]) {
+    for (const row of rowsWithOwners as any[]) {
       const owner = row.owner;
       if (!owner?.id || profileMap.has(owner.id)) continue;
       profileMap.set(owner.id, {

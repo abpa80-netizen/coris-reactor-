@@ -423,24 +423,65 @@ export default function App() {
     if (activeConversationId && !mapped.some((c) => c.id === activeConversationId)) setActiveConversationId('');
   };
 
+  const loadNotifications = async () => {
+    if (!supabase || !actorUserId) { setNotifications([]); return; }
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('id, title, body, notification_type, related_id, read_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) {
+      console.error('Chargement des notifications impossible:', error.message);
+      return;
+    }
+    const persisted: NotificationItem[] = (data || []).map((row: any) => ({
+      id: row.id,
+      title: row.title,
+      description: row.body,
+      timestamp: new Date(row.created_at).toLocaleString('fr-FR'),
+      read: Boolean(row.read_at),
+      targetModule: row.notification_type === 'message' ? 'messaging'
+        : row.notification_type === 'exchange_request' ? 'my-offers'
+        : row.notification_type === 'transaction' || row.notification_type === 'escrow' ? 'transactions'
+        : 'menu',
+    }));
+    setNotifications((previous) => [
+      ...persisted,
+      ...previous.filter((item) => item.id.startsWith('notif-')),
+    ]);
+  };
+
   useEffect(() => {
     if (!actorUserId) {
       setExchangeRequests([]);
       setConversations([]);
+      setNotifications([]);
       setActiveConversationId('');
       return;
     }
     void loadExchangeRequests();
     void loadConversations();
+    void loadNotifications();
   }, [actorUserId, offers]);
 
   useEffect(() => {
     if (!supabase || !actorUserId) return;
     const channel = supabase.channel('coris-member-private-activity-' + actorUserId)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'exchange_requests' }, () => { void loadExchangeRequests(); })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => { void loadConversations(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exchange_requests' }, () => {
+        void loadExchangeRequests();
+        void loadNotifications();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
+        void loadConversations();
+        void loadNotifications();
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_members' }, () => { void loadConversations(); })
-      .subscribe();
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + actorUserId }, () => { void loadNotifications(); })
+      .subscribe((status, error) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Canal Realtime CORIS indisponible:', status, error?.message || '');
+        }
+      });
     return () => { void supabase.removeChannel(channel); };
   }, [actorUserId, offers]);
 
@@ -595,11 +636,21 @@ export default function App() {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
+    if (supabase && !id.startsWith('notif-')) {
+      void supabase.from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('id', id).eq('user_id', actorUserId);
+    }
   };
 
   const handleMarkAllNotificationsRead = () => {
     if (!actorUserId) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (supabase) {
+      void supabase.from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('user_id', actorUserId).is('read_at', null);
+    }
   };
 
   // La messagerie interne reste strictement distincte des demandes officielles et des transactions.

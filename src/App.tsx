@@ -215,7 +215,7 @@ export default function App() {
         'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
         'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
         'owner:profiles!offers_owner_id_fkey(id, display_name, country, completed_exchanges, contact_privacy), ' +
-        'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:assets_partner_id_fkey(name)))'
+        'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))'
       )
       .eq('status', 'active')
       .order('created_at', { ascending: false });

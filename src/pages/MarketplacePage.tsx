@@ -1118,13 +1118,13 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                           variant="gold"
                           size="sm"
                           disabled={
+                            requestSubmitting ||
                             !hasValidSession ||
                             !selectedOption ||
                             detailOffer.status !== 'active' ||
                             offerExpired
                           }
                           icon={<Send className="w-3.5 h-3.5" />}
-                          disabled={requestSubmitting || !selectedOption || !detailOffer}
                           onClick={async () => {
                             if (!selectedOption || requestSubmitting) return;
                             setRequestSubmitting(true);
@@ -1155,7 +1155,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                             }
                           }}
                         >
-                          {requestSubmitting ? 'Enregistrement…' : 'Envoyer une demande d’échange'
+                          {requestSubmitting ? 'Enregistrement…' : 'Envoyer une demande d’échange'}
                         </Button>
                       </div>
                     </div>

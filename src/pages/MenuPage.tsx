@@ -22,6 +22,7 @@ import {
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { CorisLogo } from '../components/brand/CorisLogo';
+import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import type {
   LanguageCode,
   ModuleId,
@@ -655,6 +656,8 @@ export const MenuPage: React.FC<MenuPageProps> = ({
           {renderSection('Paramètres de l’application', settingsItems)}
         </div>
       </div>
+
+      <PWAInstallButton variant="menu" />
     </div>
   );
 };

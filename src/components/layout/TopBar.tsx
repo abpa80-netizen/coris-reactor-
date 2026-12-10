@@ -7,6 +7,7 @@ import {
   CheckCheck,
 } from 'lucide-react';
 import { CorisLogo } from '../brand/CorisLogo';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { getAvatarToneClasses } from '../../pages/AccountPage';
 import type { ModuleId, NotificationItem, UserProfile } from '../../types/coris';
 
@@ -93,8 +94,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      {/* Zone 1 Right: Messagerie, Notifications, Assistance */}
+      {/* Zone 1 Right: Installer PWA (discret), Messagerie, Notifications, Assistance */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <PWAInstallButton variant="topbar" />
         <button
           type="button"
           onClick={() => onNavigate('messaging')}

@@ -44,6 +44,12 @@ import {
   searchP2POffers,
 } from '../services/corisBotEngine';
 import {
+  createCoalescedAsyncRunner,
+  mapDatabaseNotificationRow,
+  mergePersistedNotifications,
+  sortConversationsByNewest,
+} from './realtimeHelpers';
+import {
   DEMO_CURRENT_USER,
   DEMO_EXCHANGE_REQUESTS,
   DEMO_INTERMEDIARIES,
@@ -1541,6 +1547,145 @@ async function runSecurityAndRulesTests(): Promise<void> {
     ).allowed,
     true
   );
+
+  // 15. Utilitaires Realtime : exécuteur coalescé, notifications et tri des conversations
+  let executionCount = 0;
+  let releaseFirstRun!: () => void;
+  const firstRunGate = new Promise<void>((resolve) => {
+    releaseFirstRun = resolve;
+  });
+  const coalescedRunner = createCoalescedAsyncRunner(async () => {
+    executionCount += 1;
+    if (executionCount === 1) {
+      await firstRunGate;
+    }
+  });
+
+  // Rafale de 4 déclenchements simultanés -> 1 exécution active + exactement 1 relance coalescée
+  const run1 = coalescedRunner();
+  const run2 = coalescedRunner();
+  const run3 = coalescedRunner();
+  const run4 = coalescedRunner();
+  assert.equal(executionCount, 1);
+  assert.equal(run1, run2);
+  assert.equal(run2, run3);
+  assert.equal(run3, run4);
+
+  releaseFirstRun();
+  await run1;
+  assert.equal(
+    executionCount,
+    2,
+    'Une rafale pendant un chargement actif doit déclencher exactement 1 relance fraîche'
+  );
+
+  // Un échec transitoire ne doit jamais bloquer les futurs déclenchements
+  let failOnce = true;
+  const recoverableRunner = createCoalescedAsyncRunner(async () => {
+    if (failOnce) {
+      failOnce = false;
+      throw new Error('Erreur réseau simulée');
+    }
+  });
+  await assert.rejects(recoverableRunner(), /Erreur réseau simulée/);
+  await recoverableRunner();
+
+  // Mapping des types de notifications Realtime
+  assert.equal(
+    mapDatabaseNotificationRow({
+      id: 'db-n1',
+      title: 'Nouvelle demande',
+      body: 'Un membre souhaite échanger',
+      notification_type: 'exchange_request',
+      read_at: null,
+      created_at: '2026-12-10T10:00:00.000Z',
+    }).targetModule,
+    'my-offers'
+  );
+  const mappedMsgNotif = mapDatabaseNotificationRow({
+    id: 'db-n2',
+    title: 'Nouveau message',
+    body: 'Bonjour',
+    notification_type: 'message',
+    read_at: '2026-12-10T10:05:00.000Z',
+    created_at: '2026-12-10T10:01:00.000Z',
+  });
+  assert.equal(mappedMsgNotif.targetModule, 'messaging');
+  assert.equal(mappedMsgNotif.read, true);
+  assert.equal(
+    mapDatabaseNotificationRow({
+      id: 'db-n3',
+      title: 'Séquestre',
+      body: 'Consentement enregistré',
+      notification_type: 'escrow',
+      read_at: null,
+      created_at: '2026-12-10T10:02:00.000Z',
+    }).targetModule,
+    'transactions'
+  );
+
+  // Fusion des notifications DB et locales éphémères sans doublons
+  const mergedNotifs = mergePersistedNotifications(
+    [mappedMsgNotif],
+    [
+      {
+        id: 'notif-local-1',
+        title: 'Locale',
+        description: 'Action locale',
+        timestamp: '10:00',
+        read: false,
+        targetModule: 'menu',
+      },
+      {
+        id: 'db-n2',
+        title: 'Ancienne copie',
+        description: 'Ancien état',
+        timestamp: '10:01',
+        read: false,
+        targetModule: 'messaging',
+      },
+    ]
+  );
+  assert.equal(mergedNotifs.length, 2);
+  assert.equal(mergedNotifs[0].id, 'db-n2');
+  assert.equal(mergedNotifs[0].read, true);
+  assert.equal(mergedNotifs[1].id, 'notif-local-1');
+
+  // Tri des conversations par horodatage numérique réel (évite les erreurs de tri sur chaînes fr-FR)
+  const sortedConvs = sortConversationsByNewest([
+    {
+      conversation: {
+        id: 'conv-older-day-30',
+        offerId: 'off-1',
+        peerId: 'u1',
+        peerName: 'Membre A',
+        peerCountry: 'Sénégal',
+        peerVerified: false,
+        unreadCount: 0,
+        lastMessageAt: '30/11/2026 23:00:00',
+        messages: [],
+        isDemo: false,
+      },
+      sortTimestampMs: Date.parse('2026-11-30T23:00:00.000Z'),
+    },
+    {
+      conversation: {
+        id: 'conv-newer-day-02',
+        offerId: 'off-2',
+        peerId: 'u2',
+        peerName: 'Membre B',
+        peerCountry: 'Côte d’Ivoire',
+        peerVerified: false,
+        unreadCount: 0,
+        lastMessageAt: '02/12/2026 08:00:00',
+        messages: [],
+        isDemo: false,
+      },
+      sortTimestampMs: Date.parse('2026-12-02T08:00:00.000Z'),
+    },
+  ]);
+  assert.equal(sortedConvs[0].id, 'conv-newer-day-02');
+  assert.equal(sortedConvs[1].id, 'conv-older-day-30');
 
   console.log('ALL_CORIS_SECURITY_AND_RULES_TESTS_PASSED');
 }

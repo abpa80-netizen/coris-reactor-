@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileNav } from './components/layout/MobileNav';
@@ -13,10 +14,18 @@ import { MenuPage, type AppPreferences, type MenuSubView } from './pages/MenuPag
 import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import { AuthPage } from './components/AuthPage';
+import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { supabase } from './lib/supabase';
 import { formatNumber, PROTECTED_OFFER_CONTACT_DISPLAY } from './data/demoData';
 import { PARTNERS_CATALOG } from './data/partnersCatalog';
 import { useTranslation } from './i18n/useTranslation';
+import {
+  createCoalescedAsyncRunner,
+  mapDatabaseNotificationRow,
+  mergePersistedNotifications,
+  sortConversationsByNewest,
+  type DatabaseNotificationRow,
+} from './utils/realtimeHelpers';
 import {
   buildCompletedExchangesCountMap,
   toPublicMemberSummary,
@@ -107,6 +116,13 @@ function mapDatabaseOffer(row: any): Offer {
   };
 }
 
+const IS_DEV = Boolean(import.meta.env?.DEV);
+
+const OFFER_SELECT_COLUMNS =
+  'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
+  'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
+  'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))';
+
 export default function App() {
   const { t } = useTranslation();
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
@@ -132,6 +148,7 @@ export default function App() {
       setSessionLoading(false);
       return;
     }
+    const client = supabase;
 
     let active = true;
     let latestSessionTask = 0;
@@ -146,7 +163,17 @@ export default function App() {
       }
 
       void (async () => {
-        const { data, error } = await supabase
+        if (session.access_token) {
+          try {
+            await client.realtime.setAuth(session.access_token);
+          } catch (realtimeAuthError) {
+            if (IS_DEV) {
+              console.warn('[CORIS Realtime] Impossible de synchroniser le jeton Auth Realtime:', realtimeAuthError);
+            }
+          }
+        }
+
+        const { data, error } = await client
           .from('profiles')
           .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
           .eq('id', session.user.id)
@@ -204,20 +231,21 @@ export default function App() {
     };
   }, []);
 
+  const marketplaceLoadSeqRef = useRef(0);
+  const marketplaceChannelTeardownRef = useRef<Promise<unknown>>(Promise.resolve());
+
   // Le marché charge les annonces réelles enregistrées dans Supabase.
-  const loadMarketplaceOffers = async () => {
+  const loadMarketplaceOffers = useCallback(async () => {
     if (!supabase) { setOffersLoadError('Connexion à la base de données indisponible.'); setOffersLoading(false); return; }
+    const seq = ++marketplaceLoadSeqRef.current;
     // Le marché public ne doit dépendre ni du compte connecté ni d'un filtre OR multiple.
     // La politique RLS offers_visible_or_owner_read masque déjà les annonces expirées.
     const { data, error } = await supabase
       .from('offers')
-      .select(
-        'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
-        'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
-        'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))'
-      )
+      .select(OFFER_SELECT_COLUMNS)
       .eq('status', 'active')
       .order('created_at', { ascending: false });
+    if (seq !== marketplaceLoadSeqRef.current) return;
     if (error) {
       console.error('Chargement des annonces Supabase impossible:', error.message);
       setOffersLoadError('Impossible de charger les annonces réelles. Réessayez dans quelques instants.');
@@ -231,6 +259,7 @@ export default function App() {
         .from('public_member_profiles')
         .select('id, display_name, country, completed_exchanges')
         .in('id', ownerIds);
+      if (seq !== marketplaceLoadSeqRef.current) return;
       if (ownersError) {
         console.error('Chargement des profils publics des annonceurs impossible:', ownersError.message);
       } else {
@@ -259,16 +288,63 @@ export default function App() {
       });
     }
     setMembers(Array.from(profileMap.values()));
-  };
+  }, []);
+
+  const reloadMarketplaceOffers = useMemo(
+    () => createCoalescedAsyncRunner(loadMarketplaceOffers),
+    [loadMarketplaceOffers]
+  );
 
   useEffect(() => {
-    void loadMarketplaceOffers();
+    void reloadMarketplaceOffers();
     if (!supabase) return;
-    const channel = supabase.channel('coris-marketplace-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'offers' }, () => { void loadMarketplaceOffers(); })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, []);
+    const client = supabase;
+    let disposed = false;
+    let activeChannel: RealtimeChannel | null = null;
+
+    void (async () => {
+      await marketplaceChannelTeardownRef.current;
+      if (disposed) return;
+
+      const lingering = client.getChannels().filter(
+        (ch) => ch.topic === 'realtime:coris-marketplace-live'
+      );
+      if (lingering.length > 0) {
+        await Promise.all(lingering.map((ch) => client.removeChannel(ch)));
+      }
+      if (disposed) return;
+
+      const channel = client.channel('coris-marketplace-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'offers' }, (payload) => {
+          if (IS_DEV) {
+            console.debug('[CORIS Realtime][offers]', payload.eventType, (payload.new as any)?.id || (payload.old as any)?.id || '');
+          }
+          void reloadMarketplaceOffers();
+        })
+        .subscribe((status, error) => {
+          if (disposed) return;
+          if (IS_DEV) {
+            console.info('[CORIS Realtime][offers] Statut canal coris-marketplace-live:', status, error?.message || '');
+          }
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.error('Canal Realtime marché CORIS indisponible:', status, error?.message || '');
+          }
+        });
+
+      activeChannel = channel;
+    })();
+
+    return () => {
+      disposed = true;
+      if (activeChannel) {
+        const ch = activeChannel;
+        activeChannel = null;
+        marketplaceChannelTeardownRef.current = client.removeChannel(ch).catch((err) => {
+          if (IS_DEV) console.warn('[CORIS Realtime] Nettoyage canal marché:', err);
+        });
+      }
+    };
+  }, [reloadMarketplaceOffers]);
 
   // Après une connexion réussie, relire explicitement la session et construire l'identité membre.
   // Cela évite de dépendre uniquement de l'événement SIGNED_IN pour mettre à jour l'interface.
@@ -281,6 +357,16 @@ export default function App() {
       console.error('Session Supabase indisponible après connexion:', sessionError?.message);
       setSessionLoading(false);
       return;
+    }
+
+    if (session.access_token) {
+      try {
+        await supabase.realtime.setAuth(session.access_token);
+      } catch (realtimeAuthError) {
+        if (IS_DEV) {
+          console.warn('[CORIS Realtime] Impossible de synchroniser le jeton Auth après connexion:', realtimeAuthError);
+        }
+      }
     }
 
     const { data, error } = await supabase
@@ -337,22 +423,98 @@ export default function App() {
 
   // Identifiant du membre authentifié.
   const actorUserId = useMemo(() => resolveActorUserId(currentUser), [currentUser]);
-  const loadExchangeRequests = async () => {
-    if (!supabase || !actorUserId) { setExchangeRequests([]); return; }
+
+  // Références synchronisées à chaque rendu pour éviter toute fermeture obsolète (stale closure)
+  // dans les chargeurs asynchrones et les callbacks Realtime.
+  const actorUserIdRef = useRef<string | null>(actorUserId);
+  actorUserIdRef.current = actorUserId;
+
+  const currentUserRef = useRef<UserProfile | null>(currentUser);
+  currentUserRef.current = currentUser;
+
+  const offersRef = useRef<Offer[]>(offers);
+  offersRef.current = offers;
+
+  const requestsLoadSeqRef = useRef(0);
+  const conversationsLoadSeqRef = useRef(0);
+  const notificationsLoadSeqRef = useRef(0);
+  const privateChannelTeardownRef = useRef<Promise<unknown>>(Promise.resolve());
+  const prevActorIdRef = useRef<string | null>(null);
+  const lastSyncedOffersRef = useRef<Offer[]>(offers);
+
+  const loadExchangeRequests = useCallback(async () => {
+    const targetUserId = actorUserIdRef.current;
+    if (!supabase || !targetUserId) {
+      setExchangeRequests([]);
+      return;
+    }
+    const seq = ++requestsLoadSeqRef.current;
     const { data, error } = await supabase
       .from('exchange_requests')
       .select('id, offer_id, wanted_option_id, requester_id, message, proposed_payment_method, status, created_at, updated_at')
       .order('created_at', { ascending: false });
-    if (error) { console.error('Chargement des demandes impossible:', error.message); return; }
+    if (seq !== requestsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
+    if (error) {
+      console.error('Chargement des demandes impossible:', error.message);
+      return;
+    }
+
     const rows = data || [];
+    const offerMap = new Map(offersRef.current.map((item) => [item.id, item]));
+    const missingOfferIds = Array.from(
+      new Set(
+        rows
+          .map((row: any) => row.offer_id)
+          .filter((offerId: string | null | undefined): offerId is string =>
+            Boolean(offerId && !offerMap.has(offerId))
+          )
+      )
+    );
+
+    if (missingOfferIds.length > 0) {
+      const { data: missingOffersData, error: missingOffersError } = await supabase
+        .from('offers')
+        .select(OFFER_SELECT_COLUMNS)
+        .in('id', missingOfferIds);
+      if (seq !== requestsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
+      if (missingOffersError) {
+        if (IS_DEV) {
+          console.warn('[CORIS Realtime] Chargement complémentaire des annonces liées impossible:', missingOffersError.message);
+        }
+      } else if (missingOffersData && missingOffersData.length > 0) {
+        const missingOwnerIds = Array.from(
+          new Set(missingOffersData.map((row: any) => row.owner_id).filter(Boolean))
+        );
+        const { data: missingOwnersData } = missingOwnerIds.length
+          ? await supabase
+              .from('public_member_profiles')
+              .select('id, display_name, country, completed_exchanges')
+              .in('id', missingOwnerIds)
+          : { data: [] };
+        if (seq !== requestsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
+        const missingOwnerMap = new Map(
+          (missingOwnersData || []).map((owner: any) => [owner.id, owner])
+        );
+        for (const rawOffer of missingOffersData as any[]) {
+          const mappedOffer = mapDatabaseOffer({
+            ...rawOffer,
+            owner: missingOwnerMap.get(rawOffer.owner_id) || null,
+          });
+          offerMap.set(mappedOffer.id, mappedOffer);
+        }
+      }
+    }
+
     const memberIds = Array.from(new Set(rows.map((r: any) => r.requester_id).filter(Boolean)));
     const { data: publicRows, error: publicError } = memberIds.length
       ? await supabase.from('public_member_profiles').select('id, display_name, country').in('id', memberIds)
       : { data: [], error: null };
+    if (seq !== requestsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
     if (publicError) console.error('Profils des demandeurs indisponibles:', publicError.message);
+
     const publicMap = new Map((publicRows || []).map((p: any) => [p.id, p]));
     const mapped: ExchangeRequest[] = rows.flatMap((row: any) => {
-      const offer = offers.find((item) => item.id === row.offer_id);
+      const offer = offerMap.get(row.offer_id);
       const option = offer?.wantedOptions.find((item) => item.id === row.wanted_option_id);
       if (!offer || !option) return [];
       const requester = publicMap.get(row.requester_id) as any;
@@ -373,117 +535,304 @@ export default function App() {
       }];
     });
     setExchangeRequests(mapped);
-  };
+    if (IS_DEV) {
+      console.debug('[CORIS Realtime] Demandes d’échange chargées:', mapped.length);
+    }
+  }, []);
 
-  const loadConversations = async () => {
-    if (!supabase || !actorUserId) { setConversations([]); return; }
+  const loadConversations = useCallback(async () => {
+    const targetUserId = actorUserIdRef.current;
+    if (!supabase || !targetUserId) {
+      setConversations([]);
+      return;
+    }
+    const seq = ++conversationsLoadSeqRef.current;
     const { data: ownMemberships, error: membershipError } = await supabase
-      .from('conversation_members').select('conversation_id').eq('user_id', actorUserId);
-    if (membershipError) { console.error('Chargement des conversations impossible:', membershipError.message); return; }
+      .from('conversation_members').select('conversation_id').eq('user_id', targetUserId);
+    if (seq !== conversationsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
+    if (membershipError) {
+      console.error('Chargement des conversations impossible:', membershipError.message);
+      return;
+    }
     const conversationIds = Array.from(new Set((ownMemberships || []).map((m: any) => m.conversation_id)));
-    if (!conversationIds.length) { setConversations([]); return; }
+    if (!conversationIds.length) {
+      setConversations([]);
+      setActiveConversationId('');
+      return;
+    }
 
     const [{ data: conversationRows, error: conversationsError }, { data: memberRows, error: membersError }, { data: messageRows, error: messagesError }] = await Promise.all([
       supabase.from('conversations').select('id, offer_id, transaction_id, created_at').in('id', conversationIds),
       supabase.from('conversation_members').select('conversation_id, user_id').in('conversation_id', conversationIds),
       supabase.from('messages').select('id, conversation_id, sender_id, content, created_at').in('conversation_id', conversationIds).order('created_at', { ascending: true }),
     ]);
+    if (seq !== conversationsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
     if (conversationsError || membersError || messagesError) {
       console.error('Lecture des conversations/messages impossible:', conversationsError?.message || membersError?.message || messagesError?.message);
       return;
     }
-    const peerIds = Array.from(new Set((memberRows || []).map((m: any) => m.user_id).filter((id: string) => id !== actorUserId)));
+    const peerIds = Array.from(new Set((memberRows || []).map((m: any) => m.user_id).filter((id: string) => id !== targetUserId)));
     const { data: profiles, error: profilesError } = peerIds.length
       ? await supabase.from('public_member_profiles').select('id, display_name, country').in('id', peerIds)
       : { data: [], error: null };
+    if (seq !== conversationsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
     if (profilesError) console.error('Profils publics des correspondants indisponibles:', profilesError.message);
+
     const profileMap = new Map((profiles || []).map((p: any) => [p.id, p]));
-    const mapped: Conversation[] = (conversationRows || []).map((conv: any) => {
-      const peer = (memberRows || []).find((m: any) => m.conversation_id === conv.id && m.user_id !== actorUserId);
+    const currentOffers = offersRef.current;
+    const currentFullName = currentUserRef.current?.fullName || 'Vous';
+
+    const sortableConversations = (conversationRows || []).map((conv: any) => {
+      const peer = (memberRows || []).find((m: any) => m.conversation_id === conv.id && m.user_id !== targetUserId);
       const peerProfile = peer ? profileMap.get(peer.user_id) as any : null;
       const msgs = (messageRows || []).filter((m: any) => m.conversation_id === conv.id);
-      const relatedOffer = offers.find((o) => o.id === conv.offer_id);
-      return {
-        id: conv.id, peerId: peer?.user_id,
+      const relatedOffer = currentOffers.find((o) => o.id === conv.offer_id);
+      const latestIso = msgs.length ? msgs[msgs.length - 1].created_at : conv.created_at;
+      const sortTimestampMs = Date.parse(latestIso) || 0;
+      const conversation: Conversation = {
+        id: conv.id,
+        peerId: peer?.user_id,
         peerName: peerProfile?.display_name || relatedOffer?.authorName || 'Membre CORIS',
         peerCountry: peerProfile?.country || relatedOffer?.country || '',
-        peerVerified: false, offerId: conv.offer_id || undefined,
-        relatedReference: relatedOffer ? relatedOffer.id.slice(0, 8).toUpperCase() : undefined,
+        peerVerified: false,
+        offerId: conv.offer_id || undefined,
+        relatedReference: relatedOffer
+          ? relatedOffer.id.slice(0, 8).toUpperCase()
+          : conv.offer_id
+            ? String(conv.offer_id).slice(0, 8).toUpperCase()
+            : undefined,
         unreadCount: 0,
-        lastMessageAt: msgs.length ? new Date(msgs[msgs.length - 1].created_at).toLocaleString('fr-FR') : new Date(conv.created_at).toLocaleString('fr-FR'),
+        lastMessageAt: new Date(latestIso).toLocaleString('fr-FR'),
         messages: msgs.map((m: any) => ({
-          id: m.id, senderName: m.sender_id === actorUserId ? (currentUser?.fullName || 'Vous') : (peerProfile?.display_name || 'Membre CORIS'),
-          isCurrentUser: m.sender_id === actorUserId, content: m.content,
+          id: m.id,
+          senderName: m.sender_id === targetUserId ? currentFullName : (peerProfile?.display_name || 'Membre CORIS'),
+          isCurrentUser: m.sender_id === targetUserId,
+          content: m.content,
           sentAt: new Date(m.created_at).toLocaleString('fr-FR'),
         })),
         isDemo: false,
       };
-    }).sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
-    setConversations(mapped);
-    if (activeConversationId && !mapped.some((c) => c.id === activeConversationId)) setActiveConversationId('');
-  };
+      return { conversation, sortTimestampMs };
+    });
 
-  const loadNotifications = async () => {
-    if (!supabase || !actorUserId) { setNotifications([]); return; }
+    const mapped = sortConversationsByNewest(sortableConversations);
+    setConversations(mapped);
+    setActiveConversationId((prev) =>
+      prev && !mapped.some((c) => c.id === prev) ? '' : prev
+    );
+    if (IS_DEV) {
+      console.debug('[CORIS Realtime] Conversations chargées:', mapped.length);
+    }
+  }, []);
+
+  const loadNotifications = useCallback(async () => {
+    const targetUserId = actorUserIdRef.current;
+    if (!supabase || !targetUserId) {
+      setNotifications([]);
+      return;
+    }
+    const seq = ++notificationsLoadSeqRef.current;
     const { data, error } = await supabase
       .from('notifications')
       .select('id, title, body, notification_type, related_id, read_at, created_at')
+      .eq('user_id', targetUserId)
       .order('created_at', { ascending: false })
       .limit(50);
+    if (seq !== notificationsLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
     if (error) {
       console.error('Chargement des notifications impossible:', error.message);
       return;
     }
-    const persisted: NotificationItem[] = (data || []).map((row: any) => ({
-      id: row.id,
-      title: row.title,
-      description: row.body,
-      timestamp: new Date(row.created_at).toLocaleString('fr-FR'),
-      read: Boolean(row.read_at),
-      targetModule: row.notification_type === 'message' ? 'messaging'
-        : row.notification_type === 'exchange_request' ? 'my-offers'
-        : row.notification_type === 'transaction' || row.notification_type === 'escrow' ? 'transactions'
-        : 'menu',
-    }));
-    setNotifications((previous) => [
-      ...persisted,
-      ...previous.filter((item) => item.id.startsWith('notif-')),
-    ]);
+    const persisted = ((data || []) as DatabaseNotificationRow[]).map(
+      mapDatabaseNotificationRow
+    );
+    setNotifications((previous) =>
+      mergePersistedNotifications(persisted, previous)
+    );
+    if (IS_DEV) {
+      console.debug(
+        '[CORIS Realtime] Notifications chargées:',
+        persisted.length,
+        'non lues:',
+        persisted.filter((n) => !n.read).length
+      );
+    }
+  }, []);
+
+  const reloadExchangeRequests = useMemo(
+    () => createCoalescedAsyncRunner(loadExchangeRequests),
+    [loadExchangeRequests]
+  );
+  const reloadConversations = useMemo(
+    () => createCoalescedAsyncRunner(loadConversations),
+    [loadConversations]
+  );
+  const reloadNotifications = useMemo(
+    () => createCoalescedAsyncRunner(loadNotifications),
+    [loadNotifications]
+  );
+
+  const loadersRef = useRef({
+    reloadExchangeRequests,
+    reloadConversations,
+    reloadNotifications,
+  });
+  loadersRef.current = {
+    reloadExchangeRequests,
+    reloadConversations,
+    reloadNotifications,
   };
 
+  // 1. Chargement initial à la connexion + nettoyage lors de la déconnexion / changement de compte
   useEffect(() => {
+    const prevActorId = prevActorIdRef.current;
     if (!actorUserId) {
+      prevActorIdRef.current = null;
+      lastSyncedOffersRef.current = offersRef.current;
       setExchangeRequests([]);
       setConversations([]);
       setNotifications([]);
       setActiveConversationId('');
       return;
     }
-    void loadExchangeRequests();
-    void loadConversations();
-    void loadNotifications();
+
+    if (prevActorId && prevActorId !== actorUserId) {
+      setExchangeRequests([]);
+      setConversations([]);
+      setNotifications([]);
+      setActiveConversationId('');
+    }
+    prevActorIdRef.current = actorUserId;
+    lastSyncedOffersRef.current = offersRef.current;
+
+    if (IS_DEV) {
+      console.info('[CORIS Realtime] Chargement initial des notifications, demandes et conversations pour', actorUserId);
+    }
+    void loadersRef.current.reloadNotifications();
+    void loadersRef.current.reloadExchangeRequests();
+    void loadersRef.current.reloadConversations();
+  }, [actorUserId]);
+
+  // 2. Resynchronisation des libellés liés aux annonces uniquement lorsque la liste des annonces change
+  // (sans jamais recharger les notifications ni recréer les abonnements Realtime)
+  useEffect(() => {
+    if (!actorUserId) return;
+    if (lastSyncedOffersRef.current === offers) return;
+    lastSyncedOffersRef.current = offers;
+    void loadersRef.current.reloadExchangeRequests();
+    void loadersRef.current.reloadConversations();
   }, [actorUserId, offers]);
 
+  // 3. Abonnement Realtime privé stabilisé sur [actorUserId] uniquement
   useEffect(() => {
     if (!supabase || !actorUserId) return;
-    const channel = supabase.channel('coris-member-private-activity-' + actorUserId)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'exchange_requests' }, () => {
-        void loadExchangeRequests();
-        void loadNotifications();
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
-        void loadConversations();
-        void loadNotifications();
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_members' }, () => { void loadConversations(); })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + actorUserId }, () => { void loadNotifications(); })
-      .subscribe((status, error) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          console.error('Canal Realtime CORIS indisponible:', status, error?.message || '');
+    const client = supabase;
+    const subscribedUserId = actorUserId;
+    const channelTopicName = 'coris-member-private-activity-' + subscribedUserId;
+    let disposed = false;
+    let activeChannel: RealtimeChannel | null = null;
+
+    void (async () => {
+      await privateChannelTeardownRef.current;
+      if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+
+      const lingeringPrivateChannels = client.getChannels().filter((ch) =>
+        ch.topic.startsWith('realtime:coris-member-private-activity-')
+      );
+      if (lingeringPrivateChannels.length > 0) {
+        if (IS_DEV) {
+          console.info('[CORIS Realtime] Nettoyage de canaux privés résiduels:', lingeringPrivateChannels.length);
         }
-      });
-    return () => { void supabase.removeChannel(channel); };
-  }, [actorUserId, offers]);
+        await Promise.all(lingeringPrivateChannels.map((ch) => client.removeChannel(ch)));
+      }
+      if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+
+      const { data: sessionData } = await client.auth.getSession();
+      if (sessionData.session?.access_token) {
+        try {
+          await client.realtime.setAuth(sessionData.session.access_token);
+        } catch (realtimeAuthError) {
+          if (IS_DEV) {
+            console.warn('[CORIS Realtime] Échec setAuth avant souscription:', realtimeAuthError);
+          }
+        }
+      }
+      if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+
+      if (IS_DEV) {
+        console.info('[CORIS Realtime] Souscription au canal privé:', channelTopicName);
+      }
+
+      const channel = client.channel(channelTopicName)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'exchange_requests' }, (payload) => {
+          if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+          if (IS_DEV) {
+            console.debug('[CORIS Realtime][exchange_requests]', payload.eventType, (payload.new as any)?.id || (payload.old as any)?.id || '');
+          }
+          void loadersRef.current.reloadExchangeRequests();
+          void loadersRef.current.reloadNotifications();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload) => {
+          if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+          if (IS_DEV) {
+            console.debug('[CORIS Realtime][messages]', payload.eventType, (payload.new as any)?.id || (payload.old as any)?.id || '');
+          }
+          void loadersRef.current.reloadConversations();
+          void loadersRef.current.reloadNotifications();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members' }, (payload) => {
+          if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+          if (IS_DEV) {
+            console.debug('[CORIS Realtime][conversation_members]', payload.eventType, (payload.new as any)?.conversation_id || (payload.old as any)?.conversation_id || '');
+          }
+          void loadersRef.current.reloadConversations();
+          void loadersRef.current.reloadNotifications();
+        })
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: 'user_id=eq.' + subscribedUserId,
+          },
+          (payload) => {
+            if (disposed || actorUserIdRef.current !== subscribedUserId) return;
+            if (IS_DEV) {
+              console.debug('[CORIS Realtime][notifications]', payload.eventType, (payload.new as any)?.id || (payload.old as any)?.id || '');
+            }
+            void loadersRef.current.reloadNotifications();
+          }
+        )
+        .subscribe((status, error) => {
+          if (disposed) return;
+          if (IS_DEV) {
+            console.info('[CORIS Realtime] Statut canal privé:', channelTopicName, status, error?.message || '');
+          }
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.error('Canal Realtime CORIS indisponible:', status, error?.message || '');
+          }
+        });
+
+      activeChannel = channel;
+    })();
+
+    return () => {
+      disposed = true;
+      if (IS_DEV) {
+        console.info('[CORIS Realtime] Désabonnement propre du canal privé:', channelTopicName);
+      }
+      if (activeChannel) {
+        const ch = activeChannel;
+        activeChannel = null;
+        privateChannelTeardownRef.current = client.removeChannel(ch).catch((err) => {
+          if (IS_DEV) {
+            console.warn('[CORIS Realtime] Erreur lors du retrait du canal privé:', err);
+          }
+        });
+      }
+    };
+  }, [actorUserId]);
 
 
   const visibleConversations = useMemo(
@@ -598,6 +947,10 @@ export default function App() {
   const handleLogout = () => {
     if (supabase) void supabase.auth.signOut();
     setCurrentUser(null);
+    setExchangeRequests([]);
+    setConversations([]);
+    setNotifications([]);
+    setActiveConversationId('');
     setFavoritesMode(false);
     setSelectedOfferId(null);
     setPreselectedMode(null);
@@ -665,7 +1018,7 @@ export default function App() {
       console.error('Ouverture de la conversation impossible:', error?.message);
       return;
     }
-    await loadConversations();
+    await reloadConversations();
     setActiveConversationId(data as string);
     setActiveModule('messaging');
   };
@@ -685,7 +1038,7 @@ export default function App() {
       p_proposed_payment_method: params.proposedPaymentMethod?.trim() || null,
     });
     if (error || !data) return { ok: false, reason: error?.message || 'La demande n’a pas pu être enregistrée.' };
-    await loadExchangeRequests();
+    await reloadExchangeRequests();
     return { ok: true };
   };
 
@@ -706,8 +1059,8 @@ export default function App() {
     setOffers((prev) => prev.map((offer) =>
       offer.id === targetRequest.offerId ? { ...offer, status: 'paused' } : offer
     ));
-    await loadExchangeRequests();
-    await loadConversations();
+    await reloadExchangeRequests();
+    await reloadConversations();
     return { ok: true, transactionId: transactionId as string };
   };
 
@@ -717,7 +1070,7 @@ export default function App() {
       p_request_id: requestId, p_decision: 'rejected', p_reason: reason || null,
     });
     if (error) { console.error('Refus de la demande impossible:', error.message); return; }
-    await loadExchangeRequests();
+    await reloadExchangeRequests();
   };
 
   const handleCancelExchangeRequest = async (requestId: string) => {
@@ -726,7 +1079,7 @@ export default function App() {
       p_request_id: requestId, p_decision: 'cancelled', p_reason: null,
     });
     if (error) { console.error('Annulation de la demande impossible:', error.message); return; }
-    await loadExchangeRequests();
+    await reloadExchangeRequests();
   };
 
   const handleCreateOffer = async (newOffer: Offer): Promise<void> => {
@@ -819,7 +1172,7 @@ export default function App() {
       isDemo: false,
     };
     setOffers((prev) => [persistedOffer, ...prev]);
-    await loadMarketplaceOffers();
+    await reloadMarketplaceOffers();
   };
 
   const handleToggleOfferStatus = async (offerId: string) => {
@@ -835,7 +1188,7 @@ export default function App() {
       console.error('Modification du statut de l’annonce impossible:', error.message);
       return;
     }
-    await loadMarketplaceOffers();
+    await reloadMarketplaceOffers();
   };
 
   const handleUpdateOffer = async (offerId: string, patch: Partial<Offer>) => {
@@ -920,7 +1273,7 @@ export default function App() {
         }
       }
     }
-    await loadMarketplaceOffers();
+    await reloadMarketplaceOffers();
   };
 
   const handleDeleteOffer = async (offerId: string) => {
@@ -933,7 +1286,7 @@ export default function App() {
       console.error('Suppression de l’annonce impossible:', error.message);
       return;
     }
-    await loadMarketplaceOffers();
+    await reloadMarketplaceOffers();
   };
 
   const handleAddProof = (
@@ -1080,7 +1433,7 @@ export default function App() {
       console.error('Envoi du message impossible:', error.message);
       return;
     }
-    await loadConversations();
+    await reloadConversations();
   };
 
   const handleTestEmail = async (): Promise<{ ok: boolean; message: string }> => {
@@ -1304,6 +1657,8 @@ export default function App() {
         onSelectMyOffers={() => handleNavigateModule('my-offers')}
         onSelectMenu={() => handleNavigateModule('menu')}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

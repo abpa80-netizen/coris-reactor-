@@ -56,7 +56,6 @@ import type {
   NotificationItem,
   Offer,
   OfferAssetLeg,
-  PlatformSettings,
   PublicMemberSummary,
   Transaction,
   TransactionMode,
@@ -111,7 +110,7 @@ function mapDatabaseOffer(row: any): Offer {
 export default function App() {
   const { t } = useTranslation();
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
-  const [logoutBannerVisible, setLogoutBannerVisible] = useState(false);
+  const [, setLogoutBannerVisible] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
 
@@ -208,12 +207,21 @@ export default function App() {
   // Le marché charge les annonces réelles enregistrées dans Supabase.
   const loadMarketplaceOffers = async () => {
     if (!supabase) { setOffersLoadError('Connexion à la base de données indisponible.'); setOffersLoading(false); return; }
-    const { data, error } = await supabase.from('offers').select(
+    const { data: sessionData } = await supabase.auth.getSession();
+    let offerQuery = supabase.from('offers').select(
       'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
       'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
       'owner:profiles!offers_owner_id_fkey(id, display_name, country, completed_exchanges, contact_privacy), ' +
       'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))'
-    ).eq('status', 'active').or('expires_at.is.null,expires_at.gt.' + new Date().toISOString()).order('created_at', { ascending: false });
+    );
+    if (sessionData.session?.user.id) {
+      offerQuery = offerQuery.or('status.eq.active,owner_id.eq.' + sessionData.session.user.id);
+    } else {
+      offerQuery = offerQuery.eq('status', 'active');
+    }
+    const { data, error } = await offerQuery
+      .or('expires_at.is.null,expires_at.gt.' + new Date().toISOString())
+      .order('created_at', { ascending: false });
     if (error) {
       console.error('Chargement des annonces Supabase impossible:', error.message);
       setOffersLoadError('Impossible de charger les annonces réelles. Réessayez dans quelques instants.');
@@ -313,7 +321,7 @@ export default function App() {
     compactOfferCards: true,
   });
 
-  // Identifiant d'acteur effectif (authUserId prioritaire, sinon id démo explicite, sinon null)
+  // Identifiant du membre authentifié.
   const actorUserId = useMemo(() => resolveActorUserId(currentUser), [currentUser]);
 
   const visibleConversations = useMemo(
@@ -425,7 +433,7 @@ export default function App() {
     setActiveModule('marketplace');
   };
 
-  const handleLogoutDemo = () => {
+  const handleLogout = () => {
     if (supabase) void supabase.auth.signOut();
     setCurrentUser(null);
     setFavoritesMode(false);
@@ -436,7 +444,7 @@ export default function App() {
     setLogoutBannerVisible(false);
   };
 
-  // Les anciennes actions de démonstration redirigent désormais vers l'authentification réelle.
+  // Les visiteurs sont redirigés vers l'écran de connexion.
   const handleActivateDemoSession = () => {
     setActiveModule('account');
     setLogoutBannerVisible(false);
@@ -559,7 +567,7 @@ export default function App() {
       return {
         ok: false,
         reason:
-          'Session membre requise (activez la session de démonstration locale) pour envoyer une demande d’échange.',
+          'Connectez-vous à votre compte CORIS REACTOR pour envoyer une demande d’échange.',
       };
     }
 
@@ -1138,7 +1146,7 @@ export default function App() {
                 currentUser={currentUser}
                 transactions={visibleTransactions}
                 onUpdateProfile={handleUpdateProfile}
-                onLogout={handleLogoutDemo}
+                onLogout={handleLogout}
               />
             ) : (
               <AuthPage onAuthenticated={handleAuthenticated} />

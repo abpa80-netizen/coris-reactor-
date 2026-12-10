@@ -337,6 +337,103 @@ export default function App() {
 
   // Identifiant du membre authentifié.
   const actorUserId = useMemo(() => resolveActorUserId(currentUser), [currentUser]);
+  const loadExchangeRequests = async () => {
+    if (!supabase || !actorUserId) { setExchangeRequests([]); return; }
+    const { data, error } = await supabase
+      .from('exchange_requests')
+      .select('id, offer_id, wanted_option_id, requester_id, message, proposed_payment_method, status, created_at, updated_at')
+      .order('created_at', { ascending: false });
+    if (error) { console.error('Chargement des demandes impossible:', error.message); return; }
+    const rows = data || [];
+    const memberIds = Array.from(new Set(rows.map((r: any) => r.requester_id).filter(Boolean)));
+    const { data: publicRows, error: publicError } = memberIds.length
+      ? await supabase.from('public_member_profiles').select('id, display_name, country').in('id', memberIds)
+      : { data: [], error: null };
+    if (publicError) console.error('Profils des demandeurs indisponibles:', publicError.message);
+    const publicMap = new Map((publicRows || []).map((p: any) => [p.id, p]));
+    const mapped: ExchangeRequest[] = rows.flatMap((row: any) => {
+      const offer = offers.find((item) => item.id === row.offer_id);
+      const option = offer?.wantedOptions.find((item) => item.id === row.wanted_option_id);
+      if (!offer || !option) return [];
+      const requester = publicMap.get(row.requester_id) as any;
+      const status = row.status === 'converted' ? 'accepted'
+        : row.status === 'pending' || row.status === 'accepted' || row.status === 'rejected' || row.status === 'cancelled'
+          ? row.status : 'pending';
+      return [{
+        id: row.id, offerId: row.offer_id, offerOwnerId: offer.authorId,
+        offerOwnerName: offer.authorName, requesterId: row.requester_id,
+        requesterName: requester?.display_name || 'Membre CORIS',
+        requesterCountry: requester?.country || '',
+        selectedOptionId: row.wanted_option_id,
+        selectedOptionLabel: option.displayLabel,
+        selectedOptionAmount: option.amount, selectedOptionUnit: option.unit,
+        proposedPaymentMethod: row.proposed_payment_method || '',
+        message: row.message || undefined, status,
+        createdAt: row.created_at, updatedAt: row.updated_at, isDemo: false,
+      }];
+    });
+    setExchangeRequests(mapped);
+  };
+
+  const loadConversations = async () => {
+    if (!supabase || !actorUserId) { setConversations([]); return; }
+    const { data: ownMemberships, error: membershipError } = await supabase
+      .from('conversation_members').select('conversation_id').eq('user_id', actorUserId);
+    if (membershipError) { console.error('Chargement des conversations impossible:', membershipError.message); return; }
+    const conversationIds = Array.from(new Set((ownMemberships || []).map((m: any) => m.conversation_id)));
+    if (!conversationIds.length) { setConversations([]); return; }
+
+    const [{ data: conversationRows, error: conversationsError }, { data: memberRows, error: membersError }, { data: messageRows, error: messagesError }] = await Promise.all([
+      supabase.from('conversations').select('id, offer_id, transaction_id, created_at').in('id', conversationIds),
+      supabase.from('conversation_members').select('conversation_id, user_id').in('conversation_id', conversationIds),
+      supabase.from('messages').select('id, conversation_id, sender_id, content, created_at').in('conversation_id', conversationIds).order('created_at', { ascending: true }),
+    ]);
+    if (conversationsError || membersError || messagesError) {
+      console.error('Lecture des conversations/messages impossible:', conversationsError?.message || membersError?.message || messagesError?.message);
+      return;
+    }
+    const peerIds = Array.from(new Set((memberRows || []).map((m: any) => m.user_id).filter((id: string) => id !== actorUserId)));
+    const { data: profiles, error: profilesError } = peerIds.length
+      ? await supabase.from('public_member_profiles').select('id, display_name, country').in('id', peerIds)
+      : { data: [], error: null };
+    if (profilesError) console.error('Profils publics des correspondants indisponibles:', profilesError.message);
+    const profileMap = new Map((profiles || []).map((p: any) => [p.id, p]));
+    const mapped: Conversation[] = (conversationRows || []).map((conv: any) => {
+      const peer = (memberRows || []).find((m: any) => m.conversation_id === conv.id && m.user_id !== actorUserId);
+      const peerProfile = peer ? profileMap.get(peer.user_id) as any : null;
+      const msgs = (messageRows || []).filter((m: any) => m.conversation_id === conv.id);
+      const relatedOffer = offers.find((o) => o.id === conv.offer_id);
+      return {
+        id: conv.id, peerId: peer?.user_id,
+        peerName: peerProfile?.display_name || relatedOffer?.authorName || 'Membre CORIS',
+        peerCountry: peerProfile?.country || relatedOffer?.country || '',
+        peerVerified: false, offerId: conv.offer_id || undefined,
+        relatedReference: relatedOffer ? relatedOffer.id.slice(0, 8).toUpperCase() : undefined,
+        unreadCount: 0,
+        lastMessageAt: msgs.length ? new Date(msgs[msgs.length - 1].created_at).toLocaleString('fr-FR') : new Date(conv.created_at).toLocaleString('fr-FR'),
+        messages: msgs.map((m: any) => ({
+          id: m.id, senderName: m.sender_id === actorUserId ? (currentUser?.fullName || 'Vous') : (peerProfile?.display_name || 'Membre CORIS'),
+          isCurrentUser: m.sender_id === actorUserId, content: m.content,
+          sentAt: new Date(m.created_at).toLocaleString('fr-FR'),
+        })),
+        isDemo: false,
+      };
+    }).sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+    setConversations(mapped);
+    if (activeConversationId && !mapped.some((c) => c.id === activeConversationId)) setActiveConversationId('');
+  };
+
+  useEffect(() => {
+    if (!actorUserId) {
+      setExchangeRequests([]);
+      setConversations([]);
+      setActiveConversationId('');
+      return;
+    }
+    void loadExchangeRequests();
+    void loadConversations();
+  }, [actorUserId, offers]);
+
 
   const visibleConversations = useMemo(
     () => (actorUserId ? conversations : []),
@@ -496,23 +593,39 @@ export default function App() {
   };
 
   // La messagerie interne reste strictement distincte des demandes officielles et des transactions.
-  const handleContactAuthor = (_offer: Offer, _selectedOption?: WantedOption) => {
-    if (!actorUserId) {
+  const handleContactAuthor = async (offer: Offer, _selectedOption?: WantedOption) => {
+    if (!actorUserId || !supabase) {
       setActiveModule('account');
       return;
     }
-    // Aucune conversation locale fictive : la messagerie sera ouverte après son raccordement persistant.
+    if (offer.authorId === actorUserId) return;
+    const { data, error } = await supabase.rpc('open_offer_conversation', { p_offer_id: offer.id });
+    if (error || !data) {
+      console.error('Ouverture de la conversation impossible:', error?.message);
+      return;
+    }
+    await loadConversations();
+    setActiveConversationId(data as string);
     setActiveModule('messaging');
   };
 
-  const handleCreateExchangeRequest = (_params: {
+  const handleCreateExchangeRequest = async (params: {
     offer: Offer;
     selectedOption: WantedOption;
     proposedPaymentMethod: string;
     message?: string;
-  }): { ok: boolean; reason?: string; request?: ExchangeRequest } => {
-    if (!actorUserId) return { ok: false, reason: 'Connectez-vous à votre compte CORIS REACTOR.' };
-    return { ok: false, reason: 'Les demandes d’échange sont en cours de raccordement aux données persistantes. Aucune demande fictive n’a été créée.' };
+  }): Promise<{ ok: boolean; reason?: string; request?: ExchangeRequest }> => {
+    if (!actorUserId || !supabase) return { ok: false, reason: 'Connectez-vous à votre compte CORIS REACTOR.' };
+    if (params.offer.authorId === actorUserId) return { ok: false, reason: 'Vous ne pouvez pas demander votre propre annonce.' };
+    const { data, error } = await supabase.rpc('create_exchange_request', {
+      p_offer_id: params.offer.id,
+      p_wanted_option_id: params.selectedOption.id,
+      p_message: params.message?.trim() || null,
+      p_proposed_payment_method: params.proposedPaymentMethod?.trim() || null,
+    });
+    if (error || !data) return { ok: false, reason: error?.message || 'La demande n’a pas pu être enregistrée.' };
+    await loadExchangeRequests();
+    return { ok: true };
   };
 
   const handleAcceptExchangeRequest = (
@@ -948,32 +1061,19 @@ export default function App() {
   const handleSelectConversation = (convId: string) => {
     if (!actorUserId) return;
     setActiveConversationId(convId);
-    setConversations((prev) =>
-      prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c))
-    );
   };
 
-  const handleSendMessage = (convId: string, content: string) => {
-    if (!actorUserId || !currentUser) return;
-    setConversations((prev) =>
-      prev.map((c) => {
-        if (c.id !== convId) return c;
-        return {
-          ...c,
-          lastMessageAt: 'À l’instant',
-          messages: [
-            ...c.messages,
-            {
-              id: `msg-${Date.now()}`,
-              senderName: currentUser.fullName,
-              isCurrentUser: true,
-              content,
-              sentAt: 'À l’instant',
-            },
-          ],
-        };
-      })
-    );
+  const handleSendMessage = async (convId: string, content: string) => {
+    if (!actorUserId || !supabase || !content.trim()) return;
+    const { error } = await supabase.rpc('send_conversation_message', {
+      p_conversation_id: convId,
+      p_content: content.trim(),
+    });
+    if (error) {
+      console.error('Envoi du message impossible:', error.message);
+      return;
+    }
+    await loadConversations();
   };
 
   const handleUpdateProfile = (patch: Partial<UserProfile>) => {

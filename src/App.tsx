@@ -1083,6 +1083,17 @@ export default function App() {
     await loadConversations();
   };
 
+  const handleTestEmail = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!supabase) return { ok: false, message: 'Connexion Supabase indisponible.' };
+    const { data, error } = await supabase.functions.invoke('test-email', { method: 'POST' });
+    if (error) {
+      console.error('Test e-mail CORIS impossible:', error.message);
+      return { ok: false, message: 'Échec du test : ' + error.message };
+    }
+    if (!data?.success) return { ok: false, message: data?.error || 'Resend n’a pas accepté le message.' };
+    return { ok: true, message: 'E-mail accepté par Resend. Consultez la boîte de réception de ' + (currentUser?.email || 'votre compte') + ' (et les courriers indésirables).' };
+  };
+
   const handleUpdateProfile = (patch: Partial<UserProfile>) => {
     if (!actorUserId || !currentUser) return;
     setCurrentUser((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -1235,6 +1246,7 @@ export default function App() {
                 transactions={visibleTransactions}
                 onUpdateProfile={handleUpdateProfile}
                 onLogout={handleLogout}
+                onTestEmail={handleTestEmail}
               />
             ) : (
               <AuthPage onAuthenticated={handleAuthenticated} />

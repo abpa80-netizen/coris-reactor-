@@ -692,24 +692,33 @@ export default function App() {
 
     const { data: assets, error: assetsError } = await supabase
       .from('assets')
-      .select('id, symbol, name, network, partner:partners(name)')
+      .select('id, partner_id, symbol, name, network, partner:partners(name)')
       .eq('is_active', true);
     if (assetsError) throw new Error('Impossible de charger le catalogue des actifs : ' + assetsError.message);
 
     const resolveAssetId = (leg: Offer['available']): string => {
+      const partnerName = leg.partnerId
+        ? leg.category === 'Reactor' ? 'REACTOR'
+          : leg.category === 'MLC' ? 'MLC'
+          : leg.displayLabel
+        : null;
       const symbol = leg.category === 'Reactor' ? 'RCT'
         : leg.category === 'MLC' ? 'MLC'
+        : leg.category === 'USDT' ? 'USDT'
+        : leg.category === 'USDC' ? 'USDC'
         : leg.category === 'Fiat' ? leg.unit
-        : leg.category;
-      const partnerName = leg.category === 'Reactor' ? 'REACTOR'
-        : leg.category === 'MLC' ? 'MLC' : null;
-      const match = (assets || []).find((asset: any) =>
-        String(asset.symbol || '').toUpperCase() === String(symbol).toUpperCase()
-        && (asset.network || null) === (leg.network || null)
-        && (!partnerName || asset.partner?.name === partnerName)
-      );
+        : leg.confirmedSymbol || null;
+      const match = (assets || []).find((asset: any) => {
+        if (partnerName) {
+          return asset.partner?.name === partnerName
+            && (symbol ? String(asset.symbol || '').toUpperCase() === symbol.toUpperCase() : !asset.symbol)
+            && (asset.network || null) === (leg.network || null);
+        }
+        return String(asset.symbol || '').toUpperCase() === String(symbol || '').toUpperCase()
+          && (asset.network || null) === (leg.network || null);
+      });
       if (!match) {
-        throw new Error(`L’actif ${leg.displayLabel} n’est pas encore configuré dans le catalogue CORIS. Choisissez un actif disponible.`);
+        throw new Error('L’actif ' + leg.displayLabel + ' n’est pas encore configuré dans le catalogue CORIS. Choisissez un actif disponible.');
       }
       return match.id;
     };

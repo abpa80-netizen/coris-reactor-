@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -26,6 +26,12 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
 
   const activeConv =
     conversations.find((c) => c.id === activeConversationId) || conversations[0];
+
+  useEffect(() => {
+    if (activeConversationId && conversations.some((conversation) => conversation.id === activeConversationId)) {
+      setMobileShowThread(true);
+    }
+  }, [activeConversationId, conversations]);
 
   const handleSelect = (id: string) => {
     if (!isAuthenticated) return;

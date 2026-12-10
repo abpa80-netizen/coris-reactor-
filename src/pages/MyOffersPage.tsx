@@ -51,7 +51,7 @@ interface MyOffersPageProps {
   onDeleteOffer: (offerId: string) => void;
   onAcceptRequest?: (
     requestId: string
-  ) => { ok: boolean; reason?: string; transactionId?: string };
+  ) => Promise<{ ok: boolean; reason?: string; transactionId?: string }>;
   onRejectRequest?: (requestId: string, reason?: string) => void;
   onOpenTransaction?: (txId: string) => void;
   onNavigatePublish: () => void;
@@ -254,14 +254,13 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     setEditingOffer(null);
   };
 
-  const handleAcceptIncoming = (requestId: string) => {
+  const handleAcceptIncoming = async (requestId: string) => {
     if (!onAcceptRequest) return;
-    const res = onAcceptRequest(requestId);
+    const res = await onAcceptRequest(requestId);
     if (res.ok) {
       setActionMessage({
         type: 'success',
-        text: 'Demande acceptée : l’annonce est immédiatement suspendue et la transaction officielle a été créée.',
-        txId: res.transactionId,
+        text: 'Demande acceptée et transaction officielle enregistrée. L’annonce est suspendue.',
       });
     } else {
       setActionMessage({

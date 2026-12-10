@@ -1016,7 +1016,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                           size="sm"
                           onClick={onActivateDemoSession}
                         >
-                          Activer la session de démonstration locale
+                          Se connecter
                         </Button>
                       )}
                     </div>

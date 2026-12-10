@@ -224,11 +224,11 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
         <EmptyState
           title="Session membre requise pour accéder à vos échanges"
-          description="En mode visiteur non connecté, aucune transaction ni demande envoyée n’est accessible. Activez la session de démonstration locale pour consulter et tester le suivi des transactions."
+          description="En mode visiteur non connecté, aucune transaction ni demande envoyée n’est accessible. Connectez-vous à votre compte pour consulter le suivi de vos transactions."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
-                Activer la session de démonstration
+                Se connecter
               </Button>
             ) : undefined
           }

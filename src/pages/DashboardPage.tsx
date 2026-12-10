@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { CorisLogo } from '../components/brand/CorisLogo';
+import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { formatNumber } from '../data/demoData';
 import {
   CARD_ESCROW_OPTIONAL_IMAGE,
@@ -101,6 +102,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
       </section>
+
+      <PWAInstallButton variant="card" />
 
       {/* ZONE 3 — DEUX GRANDES CARTES PRINCIPALES CÔTE À CÔTE */}
       <section

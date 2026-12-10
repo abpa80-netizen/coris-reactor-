@@ -1057,6 +1057,7 @@ export default function App() {
           )}
 
           {activeModule === 'marketplace' && (
+            <>
             <MarketplacePage
               offers={offers}
               completedExchangesByMember={completedExchangesByMember}
@@ -1078,6 +1079,7 @@ export default function App() {
             />
             {offersLoading && <p className="text-xs text-slate-400">Chargement des annonces du marché…</p>}
             {offersLoadError && <p role="alert" className="text-xs text-rose-300">{offersLoadError}</p>}
+            </>
           )}
 
           {activeModule === 'publish' && (

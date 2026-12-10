@@ -638,60 +638,26 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleAcceptExchangeRequest = (
+  const handleAcceptExchangeRequest = async (
     requestId: string
-  ): { ok: boolean; reason?: string; transactionId?: string } => {
-    if (!actorUserId) {
-      return {
-        ok: false,
-        reason: 'Session membre requise pour accepter une demande.',
-      };
+  ): Promise<{ ok: boolean; reason?: string; transactionId?: string }> => {
+    if (!actorUserId || !supabase) {
+      return { ok: false, reason: 'Session membre requise pour accepter une demande.' };
     }
-
     const targetRequest = exchangeRequests.find((r) => r.id === requestId);
-    if (!targetRequest) {
-      return { ok: false, reason: 'Demande introuvable.' };
-    }
-    const targetOffer = offers.find((o) => o.id === targetRequest.offerId);
-    if (!targetOffer) {
-      return { ok: false, reason: 'Annonce associée introuvable.' };
-    }
-
-    const matchingIntermediary =
-      targetOffer.transactionMode === 'escrow_optional'
-        ? findEligibleEscrowIntermediary(intermediaries, targetOffer.country)
-        : undefined;
-
-    const result = acceptExchangeRequest({
-      request: targetRequest,
-      offer: targetOffer,
-      allRequests: exchangeRequests,
-      transactions,
-      actingUserId: actorUserId,
-      intermediary: matchingIntermediary,
-      nowLabel: 'À l’instant',
+    if (!targetRequest) return { ok: false, reason: 'Demande introuvable.' };
+    const { data: transactionId, error } = await supabase.rpc('accept_exchange_request', {
+      p_request_id: requestId,
     });
-
-    if (!result.ok) {
-      return { ok: false, reason: result.reason };
+    if (error || !transactionId) {
+      return { ok: false, reason: error?.message || 'La demande n’a pas pu être acceptée.' };
     }
-
-    setExchangeRequests(result.updatedRequests);
-    setOffers((prev) =>
-      syncOffersPendingRequestsCount(
-        prev.map((o) => (o.id === result.updatedOffer.id ? result.updatedOffer : o)),
-        result.updatedRequests
-      )
-    );
-    setTransactions((prev) => [result.createdTransaction, ...prev]);
-    setSelectedTxId(result.createdTransaction.id);
-    pushNotification(
-      `Transaction ${result.createdTransaction.reference} initiée`,
-      `Demande de ${targetRequest.requesterName} acceptée. L’annonce ${targetOffer.id.toUpperCase()} est automatiquement suspendue pendant la coordination.`,
-      'transactions'
-    );
-
-    return { ok: true, transactionId: result.createdTransaction.id };
+    setOffers((prev) => prev.map((offer) =>
+      offer.id === targetRequest.offerId ? { ...offer, status: 'paused' } : offer
+    ));
+    await loadExchangeRequests();
+    await loadConversations();
+    return { ok: true, transactionId: transactionId as string };
   };
 
   const handleRejectExchangeRequest = async (requestId: string, reason?: string) => {

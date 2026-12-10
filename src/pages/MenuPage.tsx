@@ -23,6 +23,8 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { CorisLogo } from '../components/brand/CorisLogo';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
+import { PushNotificationSettings } from '../components/pwa/PushNotificationSettings';
+import type { UsePushNotificationsResult } from '../hooks/usePushNotifications';
 import type {
   LanguageCode,
   ModuleId,
@@ -64,6 +66,8 @@ interface MenuPageProps {
   onUpdateAppPreferences: (patch: Partial<AppPreferences>) => void;
   onNavigate: (module: ModuleId) => void;
   onOpenFavorites: () => void;
+  pushState?: UsePushNotificationsResult;
+  isAuthenticated?: boolean;
 }
 
 interface MenuRowConfig {
@@ -95,6 +99,8 @@ export const MenuPage: React.FC<MenuPageProps> = ({
   onUpdateAppPreferences,
   onNavigate,
   onOpenFavorites,
+  pushState,
+  isAuthenticated = false,
 }) => {
   const [subView, setSubView] = useState<MenuSubView>('index');
   const [savedToast, setSavedToast] = useState(false);
@@ -334,8 +340,16 @@ export const MenuPage: React.FC<MenuPageProps> = ({
         )}
 
         {subView === 'notifications' && (
-          <Card
-            title={`Notifications (${unreadNotifsCount} non lue${unreadNotifsCount > 1 ? 's' : ''})`}
+          <div className="space-y-4">
+            {pushState && (
+              <PushNotificationSettings
+                pushState={pushState}
+                isAuthenticated={isAuthenticated}
+                variant="compact"
+              />
+            )}
+            <Card
+              title={`Notifications (${unreadNotifsCount} non lue${unreadNotifsCount > 1 ? 's' : ''})`}
             action={
               unreadNotifsCount > 0 ? (
                 <Button
@@ -397,6 +411,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
               ))}
             </div>
           </Card>
+          </div>
         )}
 
         {subView === 'help' && (

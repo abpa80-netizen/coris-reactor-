@@ -15,6 +15,8 @@ import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import { AuthPage } from './components/AuthPage';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
+import { usePushNotifications } from './hooks/usePushNotifications';
+import { cleanupPushOnLogout } from './utils/pushNotifications';
 import { supabase } from './lib/supabase';
 import { formatNumber, PROTECTED_OFFER_CONTACT_DISPLAY } from './data/demoData';
 import { PARTNERS_CATALOG } from './data/partnersCatalog';
@@ -128,7 +130,9 @@ export default function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [, setLogoutBannerVisible] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const [logoutInProgress, setLogoutInProgress] = useState(false);
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const logoutPromiseRef = useRef<Promise<void> | null>(null);
 
   // L'identité membre provient exclusivement de Supabase Auth.
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -350,6 +354,9 @@ export default function App() {
   // Cela évite de dépendre uniquement de l'événement SIGNED_IN pour mettre à jour l'interface.
   const handleAuthenticated = async () => {
     if (!supabase) return;
+    if (logoutPromiseRef.current) {
+      await logoutPromiseRef.current;
+    }
     setSessionLoading(true);
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     const session = sessionData.session;
@@ -423,6 +430,7 @@ export default function App() {
 
   // Identifiant du membre authentifié.
   const actorUserId = useMemo(() => resolveActorUserId(currentUser), [currentUser]);
+  const pushState = usePushNotifications({ actorUserId, supabase });
 
   // Références synchronisées à chaque rendu pour éviter toute fermeture obsolète (stale closure)
   // dans les chargeurs asynchrones et les callbacks Realtime.
@@ -713,6 +721,49 @@ export default function App() {
     void loadersRef.current.reloadConversations();
   }, [actorUserId]);
 
+  // Navigation directe lors de l'ouverture depuis une notification Web Push
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const applyTargetModule = (candidate: string | null | undefined) => {
+      if (
+        candidate === 'dashboard' ||
+        candidate === 'my-offers' ||
+        candidate === 'transactions' ||
+        candidate === 'messaging' ||
+        candidate === 'menu'
+      ) {
+        if (candidate === 'menu') {
+          setMenuRequestedSubView('notifications');
+        }
+        setActiveModule(candidate);
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const initialModule = params.get('module');
+    if (initialModule) {
+      applyTargetModule(initialModule);
+      params.delete('module');
+      const remaining = params.toString();
+      const nextUrl = remaining
+        ? `${window.location.pathname}?${remaining}`
+        : window.location.pathname;
+      window.history.replaceState({}, '', nextUrl);
+    }
+
+    if (!('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'CORIS_PUSH_NAVIGATE') {
+        applyTargetModule(event.data?.module);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    };
+  }, []);
+
   // 2. Resynchronisation des libellés liés aux annonces uniquement lorsque la liste des annonces change
   // (sans jamais recharger les notifications ni recréer les abonnements Realtime)
   useEffect(() => {
@@ -944,9 +995,14 @@ export default function App() {
     setActiveModule('marketplace');
   };
 
-  const handleLogout = () => {
-    if (supabase) void supabase.auth.signOut();
-    setCurrentUser(null);
+  const handleLogout = async () => {
+    if (logoutPromiseRef.current) {
+      await logoutPromiseRef.current;
+      return;
+    }
+
+    const client = supabase;
+    setLogoutInProgress(true);
     setExchangeRequests([]);
     setConversations([]);
     setNotifications([]);
@@ -955,8 +1011,56 @@ export default function App() {
     setSelectedOfferId(null);
     setPreselectedMode(null);
     setSelectedTxId(null);
-    setActiveModule('dashboard');
     setLogoutBannerVisible(false);
+
+    const runWithTimeout = async (
+      operation: Promise<unknown>,
+      timeoutMs: number
+    ) => {
+      let timerId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          operation,
+          new Promise<void>((resolve) => {
+            timerId = setTimeout(resolve, timeoutMs);
+          }),
+        ]);
+      } finally {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
+        }
+      }
+    };
+
+    const logoutTask = (async () => {
+      try {
+        await runWithTimeout(cleanupPushOnLogout(client), 2500);
+        if (client) {
+          let signedOutCleanly = false;
+          try {
+            await runWithTimeout(
+              client.auth.signOut().then(() => {
+                signedOutCleanly = true;
+              }),
+              2500
+            );
+          } catch {
+            signedOutCleanly = false;
+          }
+          if (!signedOutCleanly) {
+            await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          }
+        }
+      } finally {
+        setCurrentUser(null);
+        setActiveModule('dashboard');
+        setLogoutInProgress(false);
+        logoutPromiseRef.current = null;
+      }
+    })();
+
+    logoutPromiseRef.current = logoutTask;
+    await logoutTask;
   };
 
   // Les visiteurs sont redirigés vers l'écran de connexion.
@@ -1459,8 +1563,14 @@ export default function App() {
     return <div className="min-h-screen coris-ambient-bg px-4"><AuthPage recoveryMode onAuthenticated={() => setPasswordRecoveryMode(false)} onPasswordUpdated={() => setPasswordRecoveryMode(false)} /></div>;
   }
 
-  if (sessionLoading) {
-    return <div className="min-h-screen flex items-center justify-center coris-ambient-bg text-sm text-slate-300">Chargement de votre session CORIS REACTOR…</div>;
+  if (sessionLoading || logoutInProgress) {
+    return (
+      <div className="min-h-screen flex items-center justify-center coris-ambient-bg text-sm text-slate-300">
+        {logoutInProgress
+          ? 'Fermeture de votre session CORIS REACTOR…'
+          : 'Chargement de votre session CORIS REACTOR…'}
+      </div>
+    );
   }
 
   return (
@@ -1600,6 +1710,7 @@ export default function App() {
                 onUpdateProfile={handleUpdateProfile}
                 onLogout={handleLogout}
                 onTestEmail={handleTestEmail}
+                pushState={pushState}
               />
             ) : (
               <AuthPage onAuthenticated={handleAuthenticated} />
@@ -1626,6 +1737,8 @@ export default function App() {
               }
               onNavigate={handleNavigateModule}
               onOpenFavorites={handleOpenFavorites}
+              pushState={pushState}
+              isAuthenticated={Boolean(actorUserId)}
             />
           )}
 

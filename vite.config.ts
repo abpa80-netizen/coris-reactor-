@@ -11,6 +11,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate',
         manifest: {
           id: '/',
@@ -45,62 +48,8 @@ export default defineConfig(() => {
             },
           ],
         },
-        workbox: {
-          cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
+        injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
-          navigateFallbackDenylist: [
-            /^\/api\//,
-            /^\/auth\//,
-            /^\/rest\//,
-            /^\/realtime\//,
-            /^\/functions\//,
-            /^\/storage\//,
-          ],
-          runtimeCaching: [
-            {
-              // Exclut strictement Supabase (Auth, REST, Realtime, Functions, Storage) et /api/* de tout cache
-              urlPattern: ({url}) =>
-                url.hostname.endsWith('.supabase.co') ||
-                url.hostname.endsWith('.supabase.in') ||
-                url.pathname.startsWith('/api/') ||
-                url.pathname.startsWith('/auth/') ||
-                url.pathname.startsWith('/rest/') ||
-                url.pathname.startsWith('/realtime/') ||
-                url.pathname.startsWith('/functions/') ||
-                url.pathname.startsWith('/storage/'),
-              handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,

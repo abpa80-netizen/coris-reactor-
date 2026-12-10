@@ -14,6 +14,8 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
+import { PushNotificationSettings } from '../components/pwa/PushNotificationSettings';
+import type { UsePushNotificationsResult } from '../hooks/usePushNotifications';
 import {
   formatCompletedExchangesLabel,
   getConfirmedCompletedExchangesCount,
@@ -27,6 +29,7 @@ interface AccountPageProps {
   onLogout: () => void;
   onActivateDemoSession?: () => void;
   onTestEmail: () => Promise<{ ok: boolean; message: string }>;
+  pushState?: UsePushNotificationsResult;
 }
 
 const inputCls =
@@ -72,6 +75,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   onLogout,
   onActivateDemoSession,
   onTestEmail,
+  pushState,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -476,6 +480,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           </div>
         </div>
       </Card>
+
+      {pushState && (
+        <PushNotificationSettings
+          pushState={pushState}
+          isAuthenticated={Boolean(currentUser.authUserId)}
+          variant="card"
+        />
+      )}
 
       {/* 3. Mes préférences de confidentialité */}
       <Card title="Mes préférences de confidentialité">

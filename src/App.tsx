@@ -434,6 +434,16 @@ export default function App() {
     void loadConversations();
   }, [actorUserId, offers]);
 
+  useEffect(() => {
+    if (!supabase || !actorUserId) return;
+    const channel = supabase.channel('coris-member-private-activity-' + actorUserId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exchange_requests' }, () => { void loadExchangeRequests(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => { void loadConversations(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_members' }, () => { void loadConversations(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [actorUserId, offers]);
+
 
   const visibleConversations = useMemo(
     () => (actorUserId ? conversations : []),
@@ -684,42 +694,22 @@ export default function App() {
     return { ok: true, transactionId: result.createdTransaction.id };
   };
 
-  const handleRejectExchangeRequest = (requestId: string, reason?: string) => {
-    if (!actorUserId) return;
-    const target = exchangeRequests.find((r) => r.id === requestId);
-    if (!target) return;
-    const updated = rejectExchangeRequest(
-      target,
-      actorUserId,
-      reason,
-      'À l’instant'
-    );
-    if (updated === target) return;
-
-    const nextRequests = exchangeRequests.map((r) =>
-      r.id === requestId ? updated : r
-    );
-    setExchangeRequests(nextRequests);
-    setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
-    pushNotification(
-      `Demande refusée sur ${target.offerId.toUpperCase()}`,
-      `La demande de ${target.requesterName} a été refusée. L’annonce reste active.`,
-      'my-offers'
-    );
+  const handleRejectExchangeRequest = async (requestId: string, reason?: string) => {
+    if (!actorUserId || !supabase) return;
+    const { error } = await supabase.rpc('respond_exchange_request', {
+      p_request_id: requestId, p_decision: 'rejected', p_reason: reason || null,
+    });
+    if (error) { console.error('Refus de la demande impossible:', error.message); return; }
+    await loadExchangeRequests();
   };
 
-  const handleCancelExchangeRequest = (requestId: string) => {
-    if (!actorUserId) return;
-    const target = exchangeRequests.find((r) => r.id === requestId);
-    if (!target) return;
-    const updated = cancelExchangeRequest(target, actorUserId, 'À l’instant');
-    if (updated === target) return;
-
-    const nextRequests = exchangeRequests.map((r) =>
-      r.id === requestId ? updated : r
-    );
-    setExchangeRequests(nextRequests);
-    setOffers((prev) => syncOffersPendingRequestsCount(prev, nextRequests));
+  const handleCancelExchangeRequest = async (requestId: string) => {
+    if (!actorUserId || !supabase) return;
+    const { error } = await supabase.rpc('respond_exchange_request', {
+      p_request_id: requestId, p_decision: 'cancelled', p_reason: null,
+    });
+    if (error) { console.error('Annulation de la demande impossible:', error.message); return; }
+    await loadExchangeRequests();
   };
 
   const handleCreateOffer = async (newOffer: Offer): Promise<void> => {

@@ -233,6 +233,11 @@ export default function App() {
           console.error('Impossible de charger le profil membre:', error.message);
         }
 
+        const { data: privateContact } = await client
+          .from('private_contacts')
+          .select('phone')
+          .eq('user_id', session.user.id)
+          .maybeSingle();
         const metadataName = typeof session.user.user_metadata?.display_name === 'string'
           ? session.user.user_metadata.display_name
           : '';
@@ -244,7 +249,8 @@ export default function App() {
           fullName,
           handle: `CR-${session.user.id.slice(0, 6).toUpperCase()}`,
           email: session.user.email || '',
-          phone: '',
+          phone: privateContact?.phone || '',
+          isAnonymous: Boolean(session.user.is_anonymous),
           country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
           city: data?.city || '',
           role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
@@ -429,6 +435,11 @@ export default function App() {
       console.error('Profil membre indisponible après connexion:', error.message);
     }
 
+    const { data: privateContact } = await supabase
+      .from('private_contacts')
+      .select('phone')
+      .eq('user_id', session.user.id)
+      .maybeSingle();
     const metadataName = typeof session.user.user_metadata?.display_name === 'string'
       ? session.user.user_metadata.display_name
       : '';
@@ -440,7 +451,8 @@ export default function App() {
       fullName,
       handle: `CR-${session.user.id.slice(0, 6).toUpperCase()}`,
       email: session.user.email || '',
-      phone: '',
+      phone: privateContact?.phone || '',
+      isAnonymous: Boolean(session.user.is_anonymous),
       country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
       city: data?.city || '',
       role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',

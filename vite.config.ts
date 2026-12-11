@@ -8,19 +8,16 @@ import {VitePWA} from 'vite-plugin-pwa';
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
   // Vercel injects project variables into process.env; loadEnv also reads local .env files.
+  // Identify the dedicated admin Vercel project independently of custom env vars.
   const isAdminBuild =
-    process.env.VITE_APP_MODE === 'admin' || env.VITE_APP_MODE === 'admin';
+    process.env.VERCEL_PROJECT_ID === 'prj_DeZLmOxP3XDpC9KBF9z8GlzqnRXY' ||
+    process.env.VITE_APP_MODE === 'admin' ||
+    env.VITE_APP_MODE === 'admin';
   return {
     plugins: [
       react(),
       tailwindcss(),
-      ...(isAdminBuild ? [{
-        name: 'coris-admin-entry',
-        enforce: 'pre' as const,
-        transformIndexHtml(html: string) {
-          return html.replace('/src/main.tsx', '/src/admin-main.tsx');
-        },
-      }] : [VitePWA({
+      ...(!isAdminBuild ? [VitePWA({
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'sw.ts',

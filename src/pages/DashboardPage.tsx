@@ -56,11 +56,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <CorisLogo variant="compact" size="sm" />
 
               <p className="text-[10.5px] sm:text-xs text-slate-300 leading-snug max-w-md">
-                Espace de coordination P2P autour des unités Reactor, MLC et devises externes.
+                La solution dédiée à la mise en relation des membres et aux échanges de crédits internes des start-up, notamment Reactor et MLC.
               </p>
 
               <h1 className="font-display text-[15px] sm:text-3xl font-bold tracking-tight text-white leading-[1.18] text-balance">
-                Tout ce dont vous avez besoin,{' '}
+                Trouvez des opportunités d’échange et connectez-vous aux membres des écosystèmes de start-up,{' '}
                 <span className="text-[#2DD4BF]">au même endroit</span>
               </h1>
             </div>
@@ -134,10 +134,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
           <div className="space-y-1">
             <p className="text-[10.5px] sm:text-sm text-slate-200 leading-snug line-clamp-2">
-              Les membres se mettent directement en relation
+              Échangez directement avec les autres membres, selon les modalités convenues entre vous.
             </p>
             <div className="text-[10.5px] sm:text-xs font-semibold text-[#2DD4BF]">
-              Explorer le P2P →
+              Explorer les offres →
             </div>
           </div>
         </button>

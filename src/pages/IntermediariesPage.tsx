@@ -49,10 +49,10 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-white">
-          Intermédiaires et séquestre facultatif
+          Réseau de coordination et séquestre facultatif
         </h1>
         <p className="text-sm text-slate-300 mt-1">
-          Annuaire des représentants locaux. CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds, et ne simule aucune habilitation légale.
+          Consultez les profils des personnes référentes pour la coordination locale. Leur présence dans cet annuaire ne constitue pas une habilitation à recevoir ou conserver des fonds. CORIS REACTOR n’intervient pas dans la détention ni le transfert des fonds.
         </p>
       </div>
 
@@ -119,7 +119,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       ) : filtered.length === 0 ? (
         <Card>
           <p className="text-xs text-slate-300 text-center py-4">
-            Aucun modérateur de coordination n’est actuellement publié. Les modérateurs suspendus ne sont pas affichés. Le séquestre facultatif reste séparément bloqué tant qu’un intermédiaire légalement habilité n’est pas officiellement vérifié.
+            Aucun profil de coordination n’est actuellement publié. Les profils suspendus ne sont pas affichés. Le service de séquestre reste indisponible tant qu’un prestataire disposant des autorisations légales requises n’a pas été vérifié.
           </p>
         </Card>
       ) : (

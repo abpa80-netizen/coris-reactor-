@@ -313,7 +313,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
       {!normalizedUserId && (
         <EmptyState
           title="Session membre requise pour gérer vos offres"
-          description="En mode visiteur non connecté, aucune offre personnelle ni demande reçue n’est accessible. Connectez-vous à votre compte pour consulter et gérer vos annonces."
+          description="Connectez-vous à votre espace membre pour consulter vos offres, gérer leur disponibilité et traiter les demandes reçues."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
@@ -435,7 +435,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
       {normalizedUserId && myOffers.length === 0 ? (
         <EmptyState
           title="Vous n’avez aucune annonce publiée"
-          description="Publiez ce que vous avez disponible et les possibilités que vous recherchez en échange sur le marché P2P."
+          description="Présentez les crédits internes que vous souhaitez échanger et précisez les possibilités que vous recherchez en contrepartie."
           action={
             <Button variant="primary" onClick={onNavigatePublish}>
               Publier une annonce

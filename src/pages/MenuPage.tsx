@@ -151,7 +151,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
     {
       id: 'my-offers',
       label: 'Mes offres et annonces',
-      description: 'Publier, modifier, mettre en pause ou retirer vos annonces P2P',
+      description: 'Publier, modifier, suspendre ou retirer vos offres d’échange',
       icon: <Layers className="w-4 h-4 text-[#2DD4BF]" aria-hidden="true" />,
       badge: myOffersCount > 0 ? myOffersCount : undefined,
       onClick: () => onNavigate('my-offers'),
@@ -159,7 +159,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
     {
       id: 'transactions',
       label: 'Mes échanges et leur suivi de coordination',
-      description: 'Étapes convenues hors plateforme, preuves déclaratives et confirmations',
+      description: 'Suivi des étapes convenues entre participants et confirmations déclaratives',
       icon: <Repeat className="w-4 h-4 text-[#E6C776]" aria-hidden="true" />,
       badge: activeExchangesCount > 0 ? activeExchangesCount : undefined,
       onClick: () => onNavigate('transactions'),
@@ -207,14 +207,14 @@ export const MenuPage: React.FC<MenuPageProps> = ({
     {
       id: 'help',
       label: 'Centre d’aide et assistance',
-      description: 'Guide d’utilisation P2P et contact de l’équipe CORIS REACTOR',
+      description: 'Guide d’utilisation de la plateforme et contact de l’équipe CORIS REACTOR',
       icon: <HelpCircle className="w-4 h-4 text-[#2DD4BF]" aria-hidden="true" />,
       onClick: () => openSubView('help'),
     },
     {
       id: 'rules',
       label: 'Règles et fonctionnement de CORIS REACTOR',
-      description: 'Mise en relation P2P hors plateforme et séquestre facultatif',
+      description: 'Mise en relation autour des crédits internes et service de séquestre facultatif',
       icon: <BookOpen className="w-4 h-4 text-[#E6C776]" aria-hidden="true" />,
       onClick: () => openSubView('rules'),
     },
@@ -235,7 +235,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
     {
       id: 'about',
       label: 'À propos de CORIS REACTOR',
-      description: '« Connecter. Échanger. Développer. »',
+      description: '« Connecter les membres. Faciliter les échanges. Dynamiser les écosystèmes. »',
       icon: <Info className="w-4 h-4 text-[#F2D785]" aria-hidden="true" />,
       onClick: () => openSubView('about'),
     },
@@ -422,7 +422,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
                   1. Comment publier et organiser un échange P2P ?
                 </div>
                 <p className="text-xs text-slate-300">
-                  Depuis l’onglet « Publier », indiquez ce que vous avez disponible et les différentes possibilités que vous recherchez. Les membres intéressés vous contactent directement via la messagerie pour convenir des modalités hors plateforme.
+                  Depuis l’onglet « Publier », indiquez les crédits internes que vous souhaitez échanger et les possibilités recherchées en contrepartie. Les membres intéressés peuvent vous contacter afin de convenir des modalités de l’échange.
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10 space-y-1.5">
@@ -454,7 +454,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
                   Plateforme de mise en relation uniquement
                 </strong>
                 <span className="text-xs text-slate-300">
-                  CORIS REACTOR sert uniquement à publier des annonces P2P, mettre les membres en relation et faciliter leur coordination.
+                  CORIS REACTOR est une solution de mise en relation conçue pour faciliter les échanges de crédits internes entre les membres des écosystèmes de start-up.
                 </span>
               </li>
               <li className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10">
@@ -489,7 +489,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
           <Card title="Conditions d’utilisation">
             <div className="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
               <p>
-                L’accès à CORIS REACTOR est destiné à la publication d’offres d’échange P2P sincères autour des unités Reactor, MLC, actifs partenaires et devises externes.
+                CORIS REACTOR permet aux membres de présenter leurs disponibilités et leurs besoins d’échange autour des crédits internes de start-up, notamment les unités Reactor et MLC.
               </p>
               <p>
                 Chaque membre s’engage à communiquer des informations exactes sur les quantités disponibles, les possibilités recherchées, les réseaux et les canaux de règlement proposés.
@@ -511,7 +511,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
                 Vous contrôlez à tout moment depuis votre espace « Mon compte » la visibilité de vos coordonnées personnelles sur vos annonces et échanges.
               </p>
               <p>
-                Dans l’environnement de démonstration actuel, vos modifications restent enregistrées localement dans votre session de navigateur sans connexion serveur externe.
+                Les informations de votre compte et vos offres sont enregistrées dans les services associés à la plateforme, selon les fonctionnalités disponibles.
               </p>
             </div>
           </Card>
@@ -522,10 +522,10 @@ export const MenuPage: React.FC<MenuPageProps> = ({
             <div className="space-y-4">
               <CorisLogo variant="horizontal" size="md" showTagline />
               <p className="text-sm text-slate-200 leading-relaxed">
-                CORIS REACTOR est une plateforme numérique de mise en relation facilitant les échanges P2P entre membres en Afrique francophone et au sein de la diaspora autour des unités Reactor, MLC, partenaires de l’écosystème et devises externes.
+                CORIS REACTOR est la plateforme dédiée à la mise en relation des membres des écosystèmes de start-up pour faciliter les échanges de crédits internes, notamment autour des unités Reactor et MLC.
               </p>
               <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10 text-xs text-slate-300">
-                Signature officielle : <strong className="text-[#F2D785]">Connecter. Échanger. Développer.</strong>
+                Signature officielle : <strong className="text-[#F2D785]">Connecter les membres. Faciliter les échanges. Dynamiser les écosystèmes.</strong>
               </div>
             </div>
           </Card>

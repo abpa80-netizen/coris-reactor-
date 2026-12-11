@@ -112,6 +112,7 @@ function mapDatabaseOffer(row: any): Offer {
     available, wantedOptions, country: row.country, paymentMethods: [],
     transactionMode: row.mode === 'optional_escrow' ? 'escrow_optional' : 'p2p_direct',
     terms: row.terms || row.description || '', contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
+    whatsappContactEnabled: row.whatsapp_contact_enabled === true,
     status: row.status === 'active' ? 'active' : row.status === 'paused' ? 'paused' : 'closed',
     createdAt: row.created_at, expiresAt: row.expires_at || undefined,
     validUntil: row.expires_at || undefined, requestsCount: 0, isDemo: false,
@@ -121,7 +122,7 @@ function mapDatabaseOffer(row: any): Offer {
 const IS_DEV = Boolean(import.meta.env?.DEV);
 
 const OFFER_SELECT_COLUMNS =
-  'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
+  'id, owner_id, available_amount, country, city, mode, description, terms, status, whatsapp_contact_enabled, created_at, expires_at, ' +
   'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
   'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))';
 
@@ -233,6 +234,23 @@ export default function App() {
           console.error('Impossible de charger le profil membre:', error.message);
         }
 
+        let privateContact: { phone?: string; verification_status?: string | null } | null = null;
+        const privateContactResult = await client
+          .from('private_contacts')
+          .select('phone, verification_status')
+          .eq('user_id', session.user.id)
+          .maybeSingle();
+        if (privateContactResult.error) {
+          // Compatibilité avec le projet Supabase avant exécution de la migration OTP.
+          const fallbackContact = await client
+            .from('private_contacts')
+            .select('phone')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+          privateContact = fallbackContact.data;
+        } else {
+          privateContact = privateContactResult.data;
+        }
         const metadataName = typeof session.user.user_metadata?.display_name === 'string'
           ? session.user.user_metadata.display_name
           : '';
@@ -244,11 +262,12 @@ export default function App() {
           fullName,
           handle: `CR-${session.user.id.slice(0, 6).toUpperCase()}`,
           email: session.user.email || '',
-          phone: '',
+          phone: privateContact?.phone || '',
+          isAnonymous: Boolean(session.user.is_anonymous),
           country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
           city: data?.city || '',
           role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-          verificationStatus: 'unverified',
+          verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
           kycLevel: 'Non vérifié (déclaratif)',
           joinedAt: createdAt.toLocaleDateString('fr-FR'),
           completedExchanges: data?.completed_exchanges || 0,
@@ -429,6 +448,23 @@ export default function App() {
       console.error('Profil membre indisponible après connexion:', error.message);
     }
 
+    let privateContact: { phone?: string; verification_status?: string | null } | null = null;
+    const privateContactResult = await supabase
+      .from('private_contacts')
+      .select('phone, verification_status')
+      .eq('user_id', session.user.id)
+      .maybeSingle();
+    if (privateContactResult.error) {
+      // Compatibilité avec le projet Supabase avant exécution de la migration OTP.
+      const fallbackContact = await supabase
+        .from('private_contacts')
+        .select('phone')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      privateContact = fallbackContact.data;
+    } else {
+      privateContact = privateContactResult.data;
+    }
     const metadataName = typeof session.user.user_metadata?.display_name === 'string'
       ? session.user.user_metadata.display_name
       : '';
@@ -440,11 +476,12 @@ export default function App() {
       fullName,
       handle: `CR-${session.user.id.slice(0, 6).toUpperCase()}`,
       email: session.user.email || '',
-      phone: '',
+      phone: privateContact?.phone || '',
+      isAnonymous: Boolean(session.user.is_anonymous),
       country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
       city: data?.city || '',
       role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-      verificationStatus: 'unverified',
+      verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
       kycLevel: 'Non vérifié (déclaratif)',
       joinedAt: createdAt.toLocaleDateString('fr-FR'),
       completedExchanges: data?.completed_exchanges || 0,
@@ -1280,6 +1317,7 @@ export default function App() {
         mode: newOffer.transactionMode === 'escrow_optional' ? 'optional_escrow' : 'direct',
         description: newOffer.terms,
         terms: newOffer.terms,
+        whatsapp_contact_enabled: newOffer.whatsappContactEnabled === true,
         status: 'active',
       })
       .select('id, created_at')
@@ -1584,6 +1622,21 @@ export default function App() {
     await reloadConversations();
   };
 
+  const handleContactWhatsApp = useCallback(async (offerId: string): Promise<{ ok: boolean; url?: string; message?: string }> => {
+    if (!supabase) return { ok: false, message: 'Connexion Supabase indisponible.' };
+    const { data, error } = await supabase.functions.invoke('offer-whatsapp-contact', {
+      body: { offerId },
+    });
+    if (error) {
+      console.error('Ouverture du contact WhatsApp impossible:', error.message);
+      return { ok: false, message: 'Impossible d’ouvrir WhatsApp pour cette annonce. Réessayez plus tard.' };
+    }
+    if (typeof data?.whatsappUrl !== 'string' || !data.whatsappUrl.startsWith('https://wa.me/')) {
+      return { ok: false, message: data?.error || 'Le contact WhatsApp n’est pas disponible pour cette annonce.' };
+    }
+    return { ok: true, url: data.whatsappUrl };
+  }, []);
+
   const handleTestEmail = async (): Promise<{ ok: boolean; message: string }> => {
     if (!supabase) return { ok: false, message: 'Connexion Supabase indisponible.' };
     const { data, error } = await supabase.functions.invoke('test-email', { method: 'POST' });
@@ -1677,6 +1730,7 @@ export default function App() {
               onClearPreselectedOffer={() => setSelectedOfferId(null)}
               onClearPreselectedMode={() => setPreselectedMode(null)}
               onContactAuthor={handleContactAuthor}
+              onContactWhatsApp={handleContactWhatsApp}
               onCreateExchangeRequest={handleCreateExchangeRequest}
               onGoToTransactions={() => handleNavigateModule('transactions')}
               onActivateDemoSession={handleActivateDemoSession}

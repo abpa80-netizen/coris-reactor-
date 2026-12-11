@@ -242,6 +242,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     'Échange coordonné directement entre membres. Merci d’indiquer l’option qui vous intéresse.'
   );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
+  const [whatsappContactEnabled, setWhatsappContactEnabled] = useState(false);
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -530,8 +531,9 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           : undefined,
       terms:
         additionalInfo.trim() ||
-        'Échange coordonné entre membres. Règlement réalisé hors plateforme.',
+        'Mise en relation entre membres pour faciliter l’échange de crédits internes. Les transferts sont réalisés directement par les participants.',
       contactDisplay,
+      whatsappContactEnabled,
       status: 'active',
       createdAt: 'À l’instant (session démo)',
       requestsCount: 0,
@@ -555,7 +557,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#2DD4BF] mb-1">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Annonces P2P CORIS REACTOR</span>
+            <span>Offres d’échange CORIS REACTOR</span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
             Publier une annonce d’échange
@@ -568,7 +570,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
         <Card title="Session membre requise">
           <div className="space-y-4 text-sm text-slate-200">
             <p className="leading-relaxed">
-              Activez la session de démonstration locale pour publier une annonce de test ou retournez consulter les annonces actives du Marché P2P.
+              Connectez-vous à votre espace membre pour publier une offre. Vous pouvez également consulter les offres déjà disponibles.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               {onActivateDemoSession && (
@@ -594,13 +596,13 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#2DD4BF] mb-1">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Annonces P2P CORIS REACTOR</span>
+              <span>Offres d’échange CORIS REACTOR</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
               Publier une annonce d’échange
             </h1>
             <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-              Choisissez le cadre de coordination adapté à votre échange. Les transactions sont convenues et réalisées directement entre membres, hors plateforme.
+              Choisissez le mode de coordination adapté à votre offre. Les participants conviennent directement des modalités et réalisent les transferts sur leurs comptes respectifs.
             </p>
           </div>
         </div>
@@ -767,7 +769,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
             <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
             <div>
               <div className="font-display text-base font-bold text-white">
-                Annonce publiée dans le marché P2P de démonstration
+                Votre offre a été publiée sur CORIS REACTOR.
               </div>
               <div className="text-xs sm:text-sm text-emerald-100/90 mt-0.5">
                 Disponible : {formatNumber(submittedOffer.available.amount)}{' '}
@@ -1207,6 +1209,23 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                   placeholder="Disponibilités horaires, modalités de coordination..."
                   className="w-full p-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
                 />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/30 space-y-2">
+                <label className="flex items-start gap-2.5 text-xs text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={whatsappContactEnabled}
+                    onChange={(e) => setWhatsappContactEnabled(e.target.checked)}
+                    className="mt-0.5 rounded accent-[#2DD4BF]"
+                  />
+                  <span>
+                    <span className="font-semibold text-[#5EEAD4]">Autoriser le contact WhatsApp pour cette annonce</span>
+                    <span className="block text-slate-300 mt-1 leading-relaxed">
+                      Si vous cochez cette case, les membres pourront ouvrir une conversation WhatsApp avec vous depuis cette annonce. Votre numéro ne sera pas affiché dans le marché public. Vous pouvez laisser cette option désactivée.
+                    </span>
+                  </span>
+                </label>
               </div>
 
               {/* Coordonnées de contact selon confidentialité du compte */}

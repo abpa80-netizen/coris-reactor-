@@ -135,7 +135,7 @@ export default function AdminApp() {
     setLoading(false);
   }, [authorized]);
 
-  const loadTable = useCallback(async (tab: Exclude<TabKey, 'dashboard'>) => {
+  const loadTable = useCallback(async (tab: Exclude<TabKey, 'dashboard' | 'intermediaries'>) => {
     if (!supabase || !authorized) return;
     const config = TABLES[tab];
     setLoading(true);
@@ -192,7 +192,7 @@ export default function AdminApp() {
     setError('');
   };
 
-  const refresh = () => activeTab === 'dashboard' ? void loadDashboard() : void loadTable(activeTab);
+  const refresh = () => activeTab === 'dashboard' ? void loadDashboard() : activeTab === 'intermediaries' ? undefined : void loadTable(activeTab);
 
   if (!sessionReady || checkingAccess) {
     return <div className="min-h-screen coris-ambient-bg grid place-items-center p-6"><div className="text-center"><div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-[#2DD4BF] border-t-transparent" /><p className="text-sm text-slate-300">Vérification de la session administrateur…</p></div></div>;
@@ -232,7 +232,7 @@ export default function AdminApp() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2DD4BF]">Espace sécurisé</p><h2 className="mt-1 font-display text-2xl font-bold">Tableau de bord</h2><p className="mt-1 text-sm text-slate-400">Consultation des données · aucune action de modification</p></div><button onClick={refresh} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm text-slate-200 hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Actualiser</button></div>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2DD4BF]">Espace sécurisé</p><h2 className="mt-1 font-display text-2xl font-bold">Tableau de bord</h2><p className="mt-1 text-sm text-slate-400">Gestion sécurisée des données et des annonces</p></div><button onClick={refresh} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm text-slate-200 hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Actualiser</button></div>
         <nav className="mb-6 flex gap-2 overflow-x-auto pb-1">{NAV.map(({ key, label, icon: Icon }) => <button key={key} onClick={() => setActiveTab(key)} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition-colors ${activeTab === key ? 'border-[#2DD4BF]/50 bg-[#12334A] text-[#7DEBDD]' : 'border-white/10 bg-[#0B1830]/70 text-slate-300 hover:bg-white/5'}`}><Icon size={16} />{label}</button>)}</nav>
         {error && <div role="alert" className="mb-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</div>}
         {activeTab === 'dashboard' ? (

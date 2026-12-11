@@ -116,19 +116,19 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Mon compte</h1>
           <p className="text-sm text-slate-300 mt-1">
-            Aucune session active (mode visiteur non authentifié).
+            Vous consultez actuellement CORIS REACTOR en mode visiteur.
           </p>
         </div>
 
         <Card title="Session non connectée">
           <div className="space-y-4 text-sm text-slate-200">
             <p className="leading-relaxed">
-              Vous naviguez actuellement en mode visiteur sans identité active. L’authentification réelle Supabase Auth n’est pas encore branchée ; en tant que visiteur, vous pouvez consulter le Marché P2P mais aucune action membre ou transactionnelle n’est autorisée.
+              Vous êtes en mode visiteur. Connectez-vous à votre espace membre pour publier et gérer vos offres, échanger avec les autres membres et suivre vos demandes.
             </p>
             {onActivateDemoSession && (
               <div>
                 <Button variant="primary" onClick={onActivateDemoSession}>
-                  Activer la session de démonstration locale
+                  Activer le mode aperçu
                 </Button>
               </div>
             )}
@@ -395,7 +395,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+            {!currentUser.isAnonymous && <div>
               <label
                 htmlFor="account-email"
                 className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
@@ -410,7 +410,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 className={inputCls}
               />
-            </div>
+            </div>}
 
             <div>
               <label
@@ -418,13 +418,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
               >
                 <Phone className="w-3.5 h-3.5 text-[#5EEAD4]" />
-                <span>Téléphone / Mobile Money</span>
+                <span>{currentUser.isAnonymous ? 'Numéro WhatsApp enregistré' : 'Téléphone / Mobile Money'}</span>
               </label>
               <input
                 id="account-phone"
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                readOnly={Boolean(currentUser.isAnonymous)}
                 className={`${inputCls} tabular-nums`}
               />
             </div>
@@ -454,7 +455,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         </form>
       </Card>
 
-      <Card title="Test des notifications par e-mail">
+      {!currentUser.isAnonymous && <Card title="Test des notifications par e-mail">
         <div className="space-y-3">
           <p className="text-sm text-slate-300">
             Vérifiez l’envoi d’un e-mail à l’adresse du compte CORIS REACTOR connecté.
@@ -479,7 +480,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
             </Button>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       {pushState && (
         <PushNotificationSettings
@@ -528,18 +529,25 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         </form>
       </Card>
 
-      {/* 4. Déconnexion */}
+      {/* 4. Session et déconnexion */}
+      {currentUser.isAnonymous ? (
+        <Card title="Protection de votre session">
+          <p className="text-sm text-amber-200 leading-relaxed">Ce compte WhatsApp utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, le compte ne pourra pas être récupéré pour le moment.</p>
+          <p className="text-xs text-slate-300 mt-3">Votre numéro WhatsApp est enregistré comme coordonnée privée. Sa vérification s’effectue séparément par l’équipe CORIS.</p>
+        </Card>
+      ) : (
+      <>
       <Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-sm font-semibold text-white">
               {currentUser.isDemo && !currentUser.authUserId
-                ? 'Session de démonstration locale (non authentifiée Supabase Auth)'
+                ? 'Profil d’aperçu (sans authentification)'
                 : 'Session du compte'}
             </div>
             <div className="text-xs text-slate-300 mt-0.5">
               {currentUser.isDemo && !currentUser.authUserId
-                ? 'Ce compte simule localement un profil membre en attendant le branchement Supabase Auth. Fermez cette session pour passer en mode visiteur.'
+                ? 'Ce profil permet de découvrir l’interface sans ouvrir de session membre. Fermez le mode aperçu pour revenir à la navigation visiteur.'
                 : 'Fermer votre session actuelle sur cet appareil.'}
             </div>
           </div>
@@ -583,6 +591,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           Voulez-vous fermer votre session actuelle et revenir à l’accueil ?
         </p>
       </Modal>
+      </>
+      )}
     </div>
   );
 };

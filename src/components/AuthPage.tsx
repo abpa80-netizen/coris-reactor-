@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -11,14 +11,13 @@ interface AuthPageProps {
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMode = false, onPasswordUpdated }) => {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>('signup');
   const [forgotPassword, setForgotPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
   const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
   const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [country, setCountry] = useState('Maroc');
@@ -36,9 +35,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
     setError('');
     setNotice('');
     setPassword('');
-    setConfirmPassword('');
     setShowPassword(false);
-    setShowConfirmPassword(false);
   };
 
   const handleForgotPassword = async (event: React.FormEvent) => {
@@ -105,7 +102,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
       setError('La connexion au service est indisponible. Vérifiez la configuration Supabase.');
       return;
     }
-    if (password.length < 8) {
+    if (mode === 'login' && password.length < 8) {
       setError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
@@ -114,8 +111,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         setError('Veuillez saisir votre nom complet.');
         return;
       }
-      if (password !== confirmPassword) {
-        setError('Les deux mots de passe ne correspondent pas.');
+      const normalizedPhone = phone.replace(/[\s().-]/g, '');
+      if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
+        setError('Saisissez votre numéro WhatsApp au format international, avec + et l’indicatif du pays.');
         return;
       }
     }
@@ -130,9 +128,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         if (authError) throw authError;
         onAuthenticated();
       } else {
-        const { data, error: authError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
+        const normalizedPhone = phone.replace(/[\s().-]/g, '');
+        const { data, error: authError } = await supabase.auth.signInAnonymously({
           options: {
             data: {
               display_name: fullName.trim(),
@@ -141,21 +138,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
           },
         });
         if (authError) throw authError;
-        if (data.session) {
-          onAuthenticated();
-        } else {
-          setNotice('Le compte a été créé, mais Supabase demande encore une confirmation. Dans Supabase, désactivez « Confirm email » pour autoriser la connexion immédiate.');
-          setMode('login');
-          setPassword('');
-          setConfirmPassword('');
-        }
+        if (!data.user) throw new Error('La création du compte n’a pas abouti. Réessayez.');
+
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ display_name: fullName.trim(), country })
+          .eq('id', data.user.id);
+        if (profileError) throw profileError;
+
+        const { error: contactError } = await supabase
+          .from('private_contacts')
+          .upsert({ user_id: data.user.id, phone: normalizedPhone }, { onConflict: 'user_id' });
+        if (contactError) throw contactError;
+
+        onAuthenticated();
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Une erreur est survenue. Réessayez.';
       if (/invalid login credentials/i.test(message)) {
         setError('E-mail ou mot de passe incorrect.');
       } else if (/email not confirmed/i.test(message)) {
-        setError('Cette adresse e-mail doit encore être confirmée. Désactivez « Confirm email » dans Supabase pour le lancement du MVP.');
+        setError('Votre adresse e-mail n’a pas encore été confirmée. Consultez le message de confirmation reçu, puis réessayez.');
+      } else if (/anonymous.*disabled|anonymous sign.?ins.*disabled|anonymous provider.*disabled/i.test(message)) {
+        setError('L’inscription WhatsApp est prête, mais le service de création de comptes sans e-mail doit d’abord être activé par l’administration.');
       } else {
         setError(message);
       }
@@ -170,8 +175,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#10264A] border border-[#D4AF37]/50 mb-3">
           <LockKeyhole className="w-6 h-6 text-[#E6C776]" />
         </div>
-        <h1 className="font-display text-2xl font-bold text-white">Espace membre CORIS REACTOR</h1>
-        <p className="text-sm text-slate-300 mt-2">Connectez-vous pour accéder aux fonctionnalités réservées aux membres.</p>
+        <h1 className="font-display text-2xl font-bold text-white">Bienvenue sur CORIS REACTOR</h1>
+        <p className="text-sm text-slate-300 mt-2">Votre session est conservée automatiquement sur cet appareil. Créez votre compte avec vos coordonnées WhatsApp pour rejoindre la communauté.</p>
       </div>
 
       {recoveryMode ? (
@@ -194,13 +199,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         </Card>
       ) : (
       <Card>
-        <div className="flex gap-2 p-1 rounded-xl bg-[#060E1F] border border-white/10 mb-5">
-          <button type="button" onClick={() => switchMode('login')} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'login' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
-            Connexion
-          </button>
-          <button type="button" onClick={() => switchMode('signup')} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'signup' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
-            Créer un compte
-          </button>
+        <div className="mb-5 text-center">
+          <h2 className="text-lg font-semibold text-white">Créer votre compte membre</h2>
+          <p className="text-xs text-slate-400 mt-1">Aucun e-mail ni mot de passe requis.</p>
         </div>
 
         {!isSupabaseConfigured && (
@@ -234,11 +235,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
               </div>
             </>
           )}
-          <div>
+          {mode === 'login' && <div>
             <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1.5">Adresse e-mail</label>
             <div className="relative"><Mail className="absolute left-3 top-3 w-4 h-4 text-slate-400" /><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className={`${inputClass} pl-10`} placeholder="nom@exemple.com" /></div>
-          </div>
-          <div>
+          </div>}
+          {mode === 'signup' && <div>
+            <label htmlFor="auth-phone" className="block text-xs font-medium text-slate-300 mb-1.5">Numéro WhatsApp</label>
+            <div className="relative"><Phone className="absolute left-3 top-3 w-4 h-4 text-slate-400" /><input id="auth-phone" type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={e => setPhone(e.target.value)} className={`${inputClass} pl-10`} placeholder="+212 6 00 00 00 00" /></div>
+            <p className="text-[11px] text-slate-400 mt-1">Indiquez le numéro complet avec l’indicatif international. Il restera privé.</p>
+          </div>}
+          {mode === 'login' && <div>
             <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300 mb-1.5">Mot de passe</label>
             <div className="relative">
               <LockKeyhole className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
@@ -247,26 +253,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
             </div>
-          </div>
+          </div>}
           {mode === 'login' && <button type="button" onClick={() => { setForgotPassword(true); setError(''); setNotice(''); }} className="block text-sm text-[#2DD4BF] hover:underline">Mot de passe oublié ?</button>}
-          {mode === 'signup' && (
-            <div>
-              <label htmlFor="auth-confirm-password" className="block text-xs font-medium text-slate-300 mb-1.5">Confirmer le mot de passe</label>
-              <div className="relative">
-                <LockKeyhole className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
-                <input id="auth-confirm-password" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className={`${inputClass} pl-10 pr-11`} placeholder="Saisissez à nouveau le mot de passe" />
-                <button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? 'Masquer la confirmation' : 'Afficher la confirmation'} className="absolute right-3 top-2.5 text-slate-400 hover:text-white">
-                  {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
-              </div>
-            </div>
-          )}
           <Button type="submit" variant="primary" disabled={loading || !isSupabaseConfigured}>
             {loading ? 'Veuillez patienter…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
           </Button>
         </form>
         )}
-        <p className="text-[11px] text-slate-400 mt-4 text-center">Vos identifiants sont traités par Supabase Auth. Ne communiquez jamais votre mot de passe.</p>
+        <p className="text-[11px] text-slate-400 mt-4 text-center">Votre session sera restaurée automatiquement sur cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : la récupération d’un compte sur un autre appareil n’est pas encore disponible. Si vous avez déjà un compte mais que votre session a disparu, contactez l’assistance avant de créer un nouveau compte.</p>
       </Card>
       )}
     </div>

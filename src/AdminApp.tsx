@@ -8,7 +8,7 @@ type TabKey = 'dashboard' | 'profiles' | 'offers' | 'requests' | 'transactions' 
 type DataRow = Record<string, unknown>;
 type Stat = { label: string; value: number; icon: typeof Users };
 
-const TABLES: Record<Exclude<TabKey, 'dashboard' | 'intermediaries'>, { title: string; table: string; columns: string; labels: Record<string, string> }> = {
+const TABLES: Record<Exclude<TabKey, 'dashboard' | 'intermediaries' | 'phone-verification'>, { title: string; table: string; columns: string; labels: Record<string, string> }> = {
   profiles: {
     title: 'Membres',
     table: 'profiles',
@@ -137,7 +137,7 @@ export default function AdminApp() {
     setLoading(false);
   }, [authorized]);
 
-  const loadTable = useCallback(async (tab: Exclude<TabKey, 'dashboard'>) => {
+  const loadTable = useCallback(async (tab: Exclude<TabKey, 'dashboard' | 'intermediaries' | 'phone-verification'>) => {
     if (!supabase || !authorized) return;
     const config = TABLES[tab];
     setLoading(true);
@@ -194,7 +194,7 @@ export default function AdminApp() {
     setError('');
   };
 
-  const refresh = () => activeTab === 'dashboard' ? void loadDashboard() : void loadTable(activeTab);
+  const refresh = () => activeTab === 'dashboard' ? void loadDashboard() : activeTab === 'intermediaries' || activeTab === 'phone-verification' ? undefined : void loadTable(activeTab);
 
   if (!sessionReady || checkingAccess) {
     return <div className="min-h-screen coris-ambient-bg grid place-items-center p-6"><div className="text-center"><div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-[#2DD4BF] border-t-transparent" /><p className="text-sm text-slate-300">Vérification de la session administrateur…</p></div></div>;

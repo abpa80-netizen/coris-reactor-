@@ -154,6 +154,8 @@ export interface Offer {
   escrowOptionalNote?: string;
   terms: string;
   contactDisplay: string;
+  /** Le propriétaire autorise explicitement WhatsApp pour cette annonce. */
+  whatsappContactEnabled?: boolean;
   status: OfferStatus;
   createdAt: string;
   expiresAt?: string;

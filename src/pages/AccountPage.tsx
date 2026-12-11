@@ -395,7 +395,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+            {!currentUser.isAnonymous && <div>
               <label
                 htmlFor="account-email"
                 className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
@@ -410,7 +410,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 className={inputCls}
               />
-            </div>
+            </div>}
 
             <div>
               <label
@@ -418,13 +418,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5"
               >
                 <Phone className="w-3.5 h-3.5 text-[#5EEAD4]" />
-                <span>Téléphone / Mobile Money</span>
+                <span>{currentUser.isAnonymous ? 'Numéro WhatsApp enregistré' : 'Téléphone / Mobile Money'}</span>
               </label>
               <input
                 id="account-phone"
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                readOnly={Boolean(currentUser.isAnonymous)}
                 className={`${inputCls} tabular-nums`}
               />
             </div>

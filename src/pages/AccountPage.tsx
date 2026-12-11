@@ -116,19 +116,19 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Mon compte</h1>
           <p className="text-sm text-slate-300 mt-1">
-            Aucune session active (mode visiteur non authentifié).
+            Vous consultez actuellement CORIS REACTOR en mode visiteur.
           </p>
         </div>
 
         <Card title="Session non connectée">
           <div className="space-y-4 text-sm text-slate-200">
             <p className="leading-relaxed">
-              Vous naviguez actuellement en mode visiteur sans identité active. L’authentification réelle Supabase Auth n’est pas encore branchée ; en tant que visiteur, vous pouvez consulter le Marché P2P mais aucune action membre ou transactionnelle n’est autorisée.
+              Vous êtes en mode visiteur. Connectez-vous à votre espace membre pour publier et gérer vos offres, échanger avec les autres membres et suivre vos demandes.
             </p>
             {onActivateDemoSession && (
               <div>
                 <Button variant="primary" onClick={onActivateDemoSession}>
-                  Activer la session de démonstration locale
+                  Activer le mode aperçu
                 </Button>
               </div>
             )}
@@ -534,12 +534,12 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           <div className="min-w-0">
             <div className="text-sm font-semibold text-white">
               {currentUser.isDemo && !currentUser.authUserId
-                ? 'Session de démonstration locale (non authentifiée Supabase Auth)'
+                ? 'Profil d’aperçu (sans authentification)'
                 : 'Session du compte'}
             </div>
             <div className="text-xs text-slate-300 mt-0.5">
               {currentUser.isDemo && !currentUser.authUserId
-                ? 'Ce compte simule localement un profil membre en attendant le branchement Supabase Auth. Fermez cette session pour passer en mode visiteur.'
+                ? 'Ce profil permet de découvrir l’interface sans ouvrir de session membre. Fermez le mode aperçu pour revenir à la navigation visiteur.'
                 : 'Fermer votre session actuelle sur cet appareil.'}
             </div>
           </div>

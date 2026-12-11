@@ -144,7 +144,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         if (data.session) {
           onAuthenticated();
         } else {
-          setNotice('Le compte a été créé, mais Supabase demande encore une confirmation. Dans Supabase, désactivez « Confirm email » pour autoriser la connexion immédiate.');
+          setNotice('Votre compte a été créé. Une confirmation de votre adresse e-mail peut être nécessaire avant votre première connexion. Consultez votre boîte de réception.');
           setMode('login');
           setPassword('');
           setConfirmPassword('');
@@ -155,7 +155,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
       if (/invalid login credentials/i.test(message)) {
         setError('E-mail ou mot de passe incorrect.');
       } else if (/email not confirmed/i.test(message)) {
-        setError('Cette adresse e-mail doit encore être confirmée. Désactivez « Confirm email » dans Supabase pour le lancement du MVP.');
+        setError('Votre adresse e-mail n’a pas encore été confirmée. Consultez le message de confirmation reçu, puis réessayez.');
       } else {
         setError(message);
       }
@@ -170,8 +170,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#10264A] border border-[#D4AF37]/50 mb-3">
           <LockKeyhole className="w-6 h-6 text-[#E6C776]" />
         </div>
-        <h1 className="font-display text-2xl font-bold text-white">Espace membre CORIS REACTOR</h1>
-        <p className="text-sm text-slate-300 mt-2">Connectez-vous pour accéder aux fonctionnalités réservées aux membres.</p>
+        <h1 className="font-display text-2xl font-bold text-white">Bienvenue sur CORIS REACTOR</h1>
+        <p className="text-sm text-slate-300 mt-2">Connectez-vous à votre espace membre ou créez un compte pour publier des offres et échanger avec la communauté.</p>
       </div>
 
       {recoveryMode ? (
@@ -266,7 +266,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
           </Button>
         </form>
         )}
-        <p className="text-[11px] text-slate-400 mt-4 text-center">Vos identifiants sont traités par Supabase Auth. Ne communiquez jamais votre mot de passe.</p>
+        <p className="text-[11px] text-slate-400 mt-4 text-center">Vos identifiants sont protégés par le service d’authentification. Ne communiquez jamais votre mot de passe.</p>
       </Card>
       )}
     </div>

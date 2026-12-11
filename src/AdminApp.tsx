@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, FileText, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import IntermediariesAdmin from './IntermediariesAdmin';
 
-type TabKey = 'dashboard' | 'profiles' | 'offers' | 'requests' | 'transactions';
+type TabKey = 'dashboard' | 'profiles' | 'offers' | 'requests' | 'transactions' | 'intermediaries';
 type DataRow = Record<string, unknown>;
 type Stat = { label: string; value: number; icon: typeof Users };
 
-const TABLES: Record<Exclude<TabKey, 'dashboard'>, { title: string; table: string; columns: string; labels: Record<string, string> }> = {
+const TABLES: Record<Exclude<TabKey, 'dashboard' | 'intermediaries'>, { title: string; table: string; columns: string; labels: Record<string, string> }> = {
   profiles: {
     title: 'Membres',
     table: 'profiles',
@@ -39,6 +40,7 @@ const NAV: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
   { key: 'offers', label: 'Annonces', icon: FileText },
   { key: 'requests', label: "Demandes d'échange", icon: ArrowUpRight },
   { key: 'transactions', label: 'Transactions', icon: Wallet },
+  { key: 'intermediaries', label: 'Modérateurs séquestre', icon: Users },
 ];
 
 function formatCell(value: unknown): string {
@@ -156,10 +158,10 @@ export default function AdminApp() {
   useEffect(() => {
     if (!authorized) return;
     if (activeTab === 'dashboard') void loadDashboard();
-    else void loadTable(activeTab);
+    else if (activeTab !== 'intermediaries') void loadTable(activeTab);
   }, [activeTab, authorized, loadDashboard, loadTable]);
 
-  const columns = useMemo(() => activeTab === 'dashboard' ? [] : Object.entries(TABLES[activeTab].labels), [activeTab]);
+  const columns = useMemo(() => activeTab === 'dashboard' || activeTab === 'intermediaries' ? [] : Object.entries(TABLES[activeTab].labels), [activeTab]);
 
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -235,6 +237,8 @@ export default function AdminApp() {
         {error && <div role="alert" className="mb-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</div>}
         {activeTab === 'dashboard' ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({ label, value, icon: Icon }) => <section key={label} className="rounded-2xl border border-[#D4AF37]/20 bg-[#0B1830]/90 p-5"><div className="flex items-center justify-between"><p className="text-sm text-slate-300">{label}</p><Icon className="text-[#E6C776]" size={20} /></div><p className="mt-4 font-display text-3xl font-bold tabular-nums">{value.toLocaleString('fr-FR')}</p></section>)}<section className="rounded-2xl border border-white/10 bg-[#0B1830]/70 p-5 sm:col-span-2 xl:col-span-4"><div className="flex items-center gap-2 text-sm text-slate-300"><Activity size={17} className="text-[#2DD4BF]" />État du portail</div><p className="mt-2 text-sm text-slate-400">Accès administrateur confirmé. Les données affichées sont consultées directement depuis Supabase.</p><p className="mt-3 text-xs text-slate-500">Dernière actualisation : {lastUpdated || '—'}</p></section></div>
+        ) : activeTab === 'intermediaries' ? (
+          <IntermediariesAdmin />
         ) : (
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1830]/90">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-4 sm:px-5"><div><h3 className="font-display font-semibold">{TABLES[activeTab].title}</h3><p className="mt-1 text-xs text-slate-400">Maximum 100 enregistrements · lecture seule</p></div><span className="text-xs text-slate-400">{rows.length} résultat(s)</span></div>

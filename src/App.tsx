@@ -233,11 +233,23 @@ export default function App() {
           console.error('Impossible de charger le profil membre:', error.message);
         }
 
-        const { data: privateContact } = await client
+        let privateContact: { phone?: string; verification_status?: string | null } | null = null;
+        const privateContactResult = await client
           .from('private_contacts')
           .select('phone, verification_status')
           .eq('user_id', session.user.id)
           .maybeSingle();
+        if (privateContactResult.error) {
+          // Compatibilité avec le projet Supabase avant exécution de la migration OTP.
+          const fallbackContact = await client
+            .from('private_contacts')
+            .select('phone')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+          privateContact = fallbackContact.data;
+        } else {
+          privateContact = privateContactResult.data;
+        }
         const metadataName = typeof session.user.user_metadata?.display_name === 'string'
           ? session.user.user_metadata.display_name
           : '';
@@ -435,11 +447,23 @@ export default function App() {
       console.error('Profil membre indisponible après connexion:', error.message);
     }
 
-    const { data: privateContact } = await supabase
+    let privateContact: { phone?: string; verification_status?: string | null } | null = null;
+    const privateContactResult = await supabase
       .from('private_contacts')
       .select('phone, verification_status')
       .eq('user_id', session.user.id)
       .maybeSingle();
+    if (privateContactResult.error) {
+      // Compatibilité avec le projet Supabase avant exécution de la migration OTP.
+      const fallbackContact = await supabase
+        .from('private_contacts')
+        .select('phone')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      privateContact = fallbackContact.data;
+    } else {
+      privateContact = privateContactResult.data;
+    }
     const metadataName = typeof session.user.user_metadata?.display_name === 'string'
       ? session.user.user_metadata.display_name
       : '';

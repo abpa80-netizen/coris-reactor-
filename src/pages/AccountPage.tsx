@@ -454,7 +454,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         </form>
       </Card>
 
-      <Card title="Test des notifications par e-mail">
+      {!currentUser.isAnonymous && <Card title="Test des notifications par e-mail">
         <div className="space-y-3">
           <p className="text-sm text-slate-300">
             Vérifiez l’envoi d’un e-mail à l’adresse du compte CORIS REACTOR connecté.
@@ -479,7 +479,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
             </Button>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       {pushState && (
         <PushNotificationSettings
@@ -528,7 +528,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         </form>
       </Card>
 
-      {/* 4. Déconnexion */}
+      {/* 4. Session et déconnexion */}
+      {currentUser.isAnonymous ? (
+        <Card title="Protection de votre session">
+          <p className="text-sm text-amber-200 leading-relaxed">Ce compte WhatsApp utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, le compte ne pourra pas être récupéré pour le moment.</p>
+          <p className="text-xs text-slate-300 mt-3">Votre numéro WhatsApp est enregistré comme coordonnée privée. Sa vérification s’effectue séparément par l’équipe CORIS.</p>
+        </Card>
+      ) : (
       <Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
@@ -583,6 +589,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           Voulez-vous fermer votre session actuelle et revenir à l’accueil ?
         </p>
       </Modal>
+      )}
     </div>
   );
 };

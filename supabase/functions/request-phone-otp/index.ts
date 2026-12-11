@@ -105,9 +105,10 @@ Deno.serve(async (req: Request) => {
       .single();
     if (insertError) throw insertError;
 
-    await admin.from('private_contacts')
+    const { error: statusError } = await admin.from('private_contacts')
       .update({ verification_status: 'pending', phone_verified_at: null })
       .eq('user_id', user.id);
+    if (statusError) throw statusError;
 
     const message = 'Bonjour CORIS REACTOR, je souhaite vérifier mon numéro WhatsApp. Mon code OTP est : ' + code;
     return json({

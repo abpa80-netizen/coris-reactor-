@@ -17,9 +17,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
   const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
   const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [country, setCountry] = useState('Maroc');
@@ -37,9 +35,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
     setError('');
     setNotice('');
     setPassword('');
-    setConfirmPassword('');
     setShowPassword(false);
-    setShowConfirmPassword(false);
   };
 
   const handleForgotPassword = async (event: React.FormEvent) => {
@@ -115,8 +111,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         setError('Veuillez saisir votre nom complet.');
         return;
       }
-      const normalizedPhone = phone.replace(/[\\s().-]/g, '');
-      if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+      const normalizedPhone = phone.replace(/[\s().-]/g, '');
+      if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
         setError('Saisissez votre numéro WhatsApp au format international, avec + et l’indicatif du pays.');
         return;
       }
@@ -132,7 +128,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         if (authError) throw authError;
         onAuthenticated();
       } else {
-        const normalizedPhone = phone.replace(/[\\s().-]/g, '');
+        const normalizedPhone = phone.replace(/[\s().-]/g, '');
         const { data, error: authError } = await supabase.auth.signInAnonymously({
           options: {
             data: {

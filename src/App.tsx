@@ -235,7 +235,7 @@ export default function App() {
 
         const { data: privateContact } = await client
           .from('private_contacts')
-          .select('phone')
+          .select('phone, verification_status')
           .eq('user_id', session.user.id)
           .maybeSingle();
         const metadataName = typeof session.user.user_metadata?.display_name === 'string'
@@ -254,7 +254,7 @@ export default function App() {
           country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
           city: data?.city || '',
           role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-          verificationStatus: 'unverified',
+          verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
           kycLevel: 'Non vérifié (déclaratif)',
           joinedAt: createdAt.toLocaleDateString('fr-FR'),
           completedExchanges: data?.completed_exchanges || 0,
@@ -437,7 +437,7 @@ export default function App() {
 
     const { data: privateContact } = await supabase
       .from('private_contacts')
-      .select('phone')
+      .select('phone, verification_status')
       .eq('user_id', session.user.id)
       .maybeSingle();
     const metadataName = typeof session.user.user_metadata?.display_name === 'string'
@@ -456,7 +456,7 @@ export default function App() {
       country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
       city: data?.city || '',
       role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-      verificationStatus: 'unverified',
+      verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
       kycLevel: 'Non vérifié (déclaratif)',
       joinedAt: createdAt.toLocaleDateString('fr-FR'),
       completedExchanges: data?.completed_exchanges || 0,

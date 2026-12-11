@@ -179,7 +179,7 @@ export default function IntermediariesAdmin() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={LABEL}>Nom et prénom<input className={INPUT} required maxLength={100} value={form.display_name} onChange={(e) => change('display_name', e.target.value)} /></label>
             <label className={LABEL}>Pays principal<input className={INPUT} required maxLength={80} value={form.country} onChange={(e) => change('country', e.target.value)} /></label>
-            <label className={LABEL}>Ville<input className={INPUT} maxLength={80} className={INPUT} value={form.city} onChange={(e) => change('city', e.target.value)} /></label>
+            <label className={LABEL}>Ville<input className={INPUT} maxLength={80} value={form.city} onChange={(e) => change('city', e.target.value)} /></label>
             <label className={LABEL}>Contact WhatsApp<input className={INPUT} required type="tel" maxLength={40} placeholder="+212…" value={form.whatsapp_phone} onChange={(e) => change('whatsapp_phone', e.target.value)} /></label>
             <label className={LABEL}>E-mail (facultatif)<input className={INPUT} type="email" maxLength={254} value={form.contact_email} onChange={(e) => change('contact_email', e.target.value)} /></label>
             <label className={LABEL}>Organisation / structure<input className={INPUT} maxLength={120} value={form.organization_name} onChange={(e) => change('organization_name', e.target.value)} /></label>

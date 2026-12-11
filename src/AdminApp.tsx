@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, FileText, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import IntermediariesAdmin from './IntermediariesAdmin';
+import PhoneVerificationAdmin from './PhoneVerificationAdmin';
 
-type TabKey = 'dashboard' | 'profiles' | 'offers' | 'requests' | 'transactions' | 'intermediaries';
+type TabKey = 'dashboard' | 'profiles' | 'offers' | 'requests' | 'transactions' | 'intermediaries' | 'phone-verification';
 type DataRow = Record<string, unknown>;
 type Stat = { label: string; value: number; icon: typeof Users };
 
@@ -41,6 +42,7 @@ const NAV: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
   { key: 'requests', label: "Demandes d'échange", icon: ArrowUpRight },
   { key: 'transactions', label: 'Transactions', icon: Wallet },
   { key: 'intermediaries', label: 'Modérateurs séquestre', icon: Users },
+  { key: 'phone-verification', label: 'Vérification WhatsApp', icon: ShieldCheck },
 ];
 
 function formatCell(value: unknown): string {
@@ -158,10 +160,10 @@ export default function AdminApp() {
   useEffect(() => {
     if (!authorized) return;
     if (activeTab === 'dashboard') void loadDashboard();
-    else if (activeTab !== 'intermediaries') void loadTable(activeTab);
+    else if (activeTab !== 'intermediaries' && activeTab !== 'phone-verification') void loadTable(activeTab);
   }, [activeTab, authorized, loadDashboard, loadTable]);
 
-  const columns = useMemo(() => activeTab === 'dashboard' || activeTab === 'intermediaries' ? [] : Object.entries(TABLES[activeTab].labels), [activeTab]);
+  const columns = useMemo(() => activeTab === 'dashboard' || activeTab === 'intermediaries' || activeTab === 'phone-verification' ? [] : Object.entries(TABLES[activeTab].labels), [activeTab]);
 
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -232,13 +234,15 @@ export default function AdminApp() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2DD4BF]">Espace sécurisé</p><h2 className="mt-1 font-display text-2xl font-bold">Tableau de bord</h2><p className="mt-1 text-sm text-slate-400">Consultation des données · aucune action de modification</p></div><button onClick={refresh} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm text-slate-200 hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Actualiser</button></div>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2DD4BF]">Espace sécurisé</p><h2 className="mt-1 font-display text-2xl font-bold">Tableau de bord</h2><p className="mt-1 text-sm text-slate-400">Gestion sécurisée des données et validation des numéros WhatsApp</p></div><button onClick={refresh} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm text-slate-200 hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Actualiser</button></div>
         <nav className="mb-6 flex gap-2 overflow-x-auto pb-1">{NAV.map(({ key, label, icon: Icon }) => <button key={key} onClick={() => setActiveTab(key)} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition-colors ${activeTab === key ? 'border-[#2DD4BF]/50 bg-[#12334A] text-[#7DEBDD]' : 'border-white/10 bg-[#0B1830]/70 text-slate-300 hover:bg-white/5'}`}><Icon size={16} />{label}</button>)}</nav>
         {error && <div role="alert" className="mb-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</div>}
         {activeTab === 'dashboard' ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({ label, value, icon: Icon }) => <section key={label} className="rounded-2xl border border-[#D4AF37]/20 bg-[#0B1830]/90 p-5"><div className="flex items-center justify-between"><p className="text-sm text-slate-300">{label}</p><Icon className="text-[#E6C776]" size={20} /></div><p className="mt-4 font-display text-3xl font-bold tabular-nums">{value.toLocaleString('fr-FR')}</p></section>)}<section className="rounded-2xl border border-white/10 bg-[#0B1830]/70 p-5 sm:col-span-2 xl:col-span-4"><div className="flex items-center gap-2 text-sm text-slate-300"><Activity size={17} className="text-[#2DD4BF]" />État du portail</div><p className="mt-2 text-sm text-slate-400">Accès administrateur confirmé. Les données affichées sont consultées directement depuis Supabase.</p><p className="mt-3 text-xs text-slate-500">Dernière actualisation : {lastUpdated || '—'}</p></section></div>
         ) : activeTab === 'intermediaries' ? (
           <IntermediariesAdmin />
+        ) : activeTab === 'phone-verification' ? (
+          <PhoneVerificationAdmin />
         ) : (
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1830]/90">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-4 sm:px-5"><div><h3 className="font-display font-semibold">{TABLES[activeTab].title}</h3><p className="mt-1 text-xs text-slate-400">Maximum 100 enregistrements · lecture seule</p></div><span className="text-xs text-slate-400">{rows.length} résultat(s)</span></div>

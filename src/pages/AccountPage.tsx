@@ -15,7 +15,6 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
 import { PushNotificationSettings } from '../components/pwa/PushNotificationSettings';
-import { PhoneVerificationCard } from '../components/PhoneVerificationCard';
 import type { UsePushNotificationsResult } from '../hooks/usePushNotifications';
 import {
   formatCompletedExchangesLabel,
@@ -455,8 +454,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           </div>
         </form>
       </Card>
-
-      {currentUser.authUserId && !currentUser.isDemo && <PhoneVerificationCard currentUser={currentUser} />}
 
       {!currentUser.isAnonymous && <Card title="Test des notifications par e-mail">
         <div className="space-y-3">

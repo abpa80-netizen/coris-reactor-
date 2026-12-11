@@ -7,13 +7,16 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const isAdminBuild = env.VITE_APP_MODE === 'admin';
+  // Vercel injects project variables into process.env; loadEnv also reads local .env files.
+  const isAdminBuild =
+    process.env.VITE_APP_MODE === 'admin' || env.VITE_APP_MODE === 'admin';
   return {
     plugins: [
       react(),
       tailwindcss(),
       ...(isAdminBuild ? [{
         name: 'coris-admin-entry',
+        enforce: 'pre' as const,
         transformIndexHtml(html: string) {
           return html.replace('/src/main.tsx', '/src/admin-main.tsx');
         },
@@ -64,8 +67,7 @@ export default defineConfig(({mode}) => {
         },
       })]),
       // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // "/src/assets/images/..." still resolve in production builds. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',

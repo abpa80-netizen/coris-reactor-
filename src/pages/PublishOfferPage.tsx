@@ -242,6 +242,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     'Échange coordonné directement entre membres. Merci d’indiquer l’option qui vous intéresse.'
   );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
+  const [whatsappContactEnabled, setWhatsappContactEnabled] = useState(false);
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -532,6 +533,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
         additionalInfo.trim() ||
         'Mise en relation entre membres pour faciliter l’échange de crédits internes. Les transferts sont réalisés directement par les participants.',
       contactDisplay,
+      whatsappContactEnabled,
       status: 'active',
       createdAt: 'À l’instant (session démo)',
       requestsCount: 0,
@@ -1207,6 +1209,23 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                   placeholder="Disponibilités horaires, modalités de coordination..."
                   className="w-full p-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
                 />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#0B1830] border border-[#2DD4BF]/30 space-y-2">
+                <label className="flex items-start gap-2.5 text-xs text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={whatsappContactEnabled}
+                    onChange={(e) => setWhatsappContactEnabled(e.target.checked)}
+                    className="mt-0.5 rounded accent-[#2DD4BF]"
+                  />
+                  <span>
+                    <span className="font-semibold text-[#5EEAD4]">Autoriser le contact WhatsApp pour cette annonce</span>
+                    <span className="block text-slate-300 mt-1 leading-relaxed">
+                      Si vous cochez cette case, les membres pourront ouvrir une conversation WhatsApp avec vous depuis cette annonce. Votre numéro ne sera pas affiché dans le marché public. Vous pouvez laisser cette option désactivée.
+                    </span>
+                  </span>
+                </label>
               </div>
 
               {/* Coordonnées de contact selon confidentialité du compte */}

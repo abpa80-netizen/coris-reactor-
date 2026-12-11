@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   RotateCcw,
   Send,
+  MessageCircle,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -55,6 +56,7 @@ interface MarketplacePageProps {
   onClearPreselectedOffer?: () => void;
   onClearPreselectedMode?: () => void;
   onContactAuthor: (offer: Offer, selectedOption?: WantedOption) => void;
+  onContactWhatsApp?: (offerId: string) => Promise<{ ok: boolean; url?: string; message?: string }>;
   onCreateExchangeRequest?: (params: {
     offer: Offer;
     selectedOption: WantedOption;
@@ -155,6 +157,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   onClearPreselectedOffer,
   onClearPreselectedMode,
   onContactAuthor,
+  onContactWhatsApp,
   onCreateExchangeRequest,
   onGoToTransactions,
   onActivateDemoSession,
@@ -180,6 +183,25 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [whatsappLoadingOfferId, setWhatsappLoadingOfferId] = useState<string | null>(null);
+  const [whatsappFeedback, setWhatsappFeedback] = useState('');
+
+  const handleWhatsAppContact = async (
+    offer: Offer,
+    event?: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    event?.stopPropagation();
+    if (!onContactWhatsApp) return;
+    setWhatsappFeedback('');
+    setWhatsappLoadingOfferId(offer.id);
+    const result = await onContactWhatsApp(offer.id);
+    setWhatsappLoadingOfferId(null);
+    if (result.ok && result.url) {
+      window.location.assign(result.url);
+      return;
+    }
+    setWhatsappFeedback(result.message || 'Le contact WhatsApp est momentanément indisponible.');
+  };
 
   const assetFilterOptions = useMemo(() => getAssetFilterOptions(), []);
 
@@ -564,6 +586,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 completedExchangesByMember
               );
               const completedLabel = formatCompletedExchangesLabel(completedCount);
+              const isOwnOffer = Boolean(currentUser?.id && getOfferOwnerId(offer) === currentUser.id);
 
               return (
                 <article
@@ -709,24 +732,42 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                       </span>
                     </div>
 
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="w-full"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openOfferDetails(offer);
-                      }}
-                    >
-                      Voir l’annonce
-                    </Button>
+                    <div className={`grid gap-2 ${offer.whatsappContactEnabled && !isOwnOffer ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="w-full"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openOfferDetails(offer);
+                        }}
+                      >
+                        Voir l’annonce
+                      </Button>
+                      {offer.whatsappContactEnabled && !isOwnOffer && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          disabled={whatsappLoadingOfferId === offer.id}
+                          icon={<MessageCircle className="w-4 h-4" />}
+                          onClick={(e) => void handleWhatsAppContact(offer, e)}
+                        >
+                          {whatsappLoadingOfferId === offer.id ? 'Ouverture…' : 'Contacter sur WhatsApp'}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
             })}
           </div>
 
-          {/* Progressive Pagination */}
+          {whatsappFeedback && (
+        <p role="alert" className="text-xs text-rose-300" aria-live="polite">{whatsappFeedback}</p>
+      )}
+
+      {/* Progressive Pagination */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
             <p className="text-xs text-slate-300 tabular-nums">
               Affichage de {visibleOffers.length} sur {totalCount} annonce{totalCount > 1 ? 's' : ''}
@@ -839,6 +880,22 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   </span>
                 </div>
               </div>
+
+              {detailOffer.whatsappContactEnabled && !isOwnOffer && (
+                <div className="p-3 rounded-xl bg-[#0B1830] border border-[#25D366]/35 space-y-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    disabled={whatsappLoadingOfferId === detailOffer.id}
+                    icon={<MessageCircle className="w-4 h-4" />}
+                    onClick={() => void handleWhatsAppContact(detailOffer)}
+                  >
+                    {whatsappLoadingOfferId === detailOffer.id ? 'Ouverture de WhatsApp…' : 'Contacter sur WhatsApp'}
+                  </Button>
+                  <p className="text-[11px] text-slate-400">Le propriétaire a autorisé le contact WhatsApp pour cette annonce. Son numéro n’est pas affiché dans le marché public.</p>
+                </div>
+              )}
 
               {/* Available Asset */}
               <div className="p-4 rounded-xl bg-[#060E1F] border border-[#2DD4BF]/35 flex flex-wrap items-center justify-between gap-3">

@@ -456,7 +456,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         </form>
       </Card>
 
-      <PhoneVerificationCard currentUser={currentUser} />
+      {currentUser.authUserId && !currentUser.isDemo && <PhoneVerificationCard currentUser={currentUser} />}
 
       {!currentUser.isAnonymous && <Card title="Test des notifications par e-mail">
         <div className="space-y-3">

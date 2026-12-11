@@ -301,7 +301,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
         <div>
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="font-display text-2xl font-bold text-white">
-              {favoritesOnly ? 'Mes offres favorites' : 'Marché P2P'}
+              {favoritesOnly ? 'Mes offres favorites' : 'Offres d’échange'}
             </h1>
             <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0B1830] border border-[#2DD4BF]/35 text-xs font-semibold text-[#5EEAD4] tabular-nums">
               {totalCount} annonce{totalCount > 1 ? 's' : ''} disponible{totalCount > 1 ? 's' : ''}
@@ -309,7 +309,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
           </div>
           <p className="text-xs sm:text-sm text-slate-300 mt-1">
             {favoritesOnly
-              ? 'Annonces P2P enregistrées dans vos favoris.'
+              ? 'Offres d’échange enregistrées dans vos favoris.'
               : 'Repérez l’actif disponible et les actifs recherchés, puis ouvrez une annonce pour voir toutes les options.'}
           </p>
         </div>
@@ -321,7 +321,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
           />
           <input
             type="search"
-            aria-label="Rechercher une annonce P2P"
+            aria-label="Rechercher une offre"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Partenaire, actif, symbole, membre ou pays..."
@@ -540,7 +540,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
           }
           description={
             favoritesOnly
-              ? 'Appuyez sur le cœur d’une annonce du Marché P2P pour la retrouver ici.'
+              ? 'Appuyez sur le cœur d’une annonce du Offres d’échange pour la retrouver ici.'
               : 'Ajustez vos filtres ou réinitialisez la recherche pour explorer toutes les annonces actives.'
           }
           action={
@@ -999,7 +999,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-white">
-                      Demande d’échange officielle
+                      Demande d’échange
                     </span>
                     <span className="text-[11px] text-[#5EEAD4]">
                       Acceptation requise par le propriétaire de l’annonce
@@ -1009,7 +1009,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   {!hasValidSession ? (
                     <div className="space-y-2.5">
                       <p className="text-slate-300 leading-relaxed">
-                        Les annonces actives restent consultables sans connexion, mais une session membre valide est obligatoire pour soumettre une demande d’échange officielle.
+                        Les offres actives sont consultables librement. Connectez-vous à votre espace membre pour envoyer une demande d’échange.
                       </p>
                       {onActivateDemoSession && (
                         <Button

@@ -3,9 +3,9 @@ export const fr = {
     name: 'CORIS REACTOR',
     shortName: 'CORIS',
     subName: 'REACTOR',
-    tagline: 'Connecter. Échanger. Développer.',
+    tagline: 'Connecter les membres. Faciliter les échanges. Dynamiser les écosystèmes.',
     positioning:
-      'Plateforme de mise en relation et de coordination P2P autour des unités Reactor, MLC et des devises externes.',
+      'La plateforme dédiée aux échanges de crédits internes des start-up.',
   },
   nav: {
     groups: {
@@ -27,9 +27,9 @@ export const fr = {
     },
   },
   common: {
-    demoBadge: 'Jeu de données de démonstration (Étape 1)',
+    demoBadge: 'Données de démonstration',
     demoNotice:
-      'Les données affichées sont des données de démonstration locales. La connexion Supabase et la persistance serveur seront activées à l’étape 2.',
+      'Certaines informations peuvent être présentées à titre illustratif. Les opérations et les données de compte disponibles sont celles enregistrées dans votre espace membre.',
     searchPlaceholder: 'Rechercher par référence, pays, actif ou membre...',
     resetFilters: 'Réinitialiser',
     cancel: 'Annuler',
@@ -41,11 +41,11 @@ export const fr = {
   },
   rules: {
     nonCustodialNotice:
-      'CORIS REACTOR est une plateforme de mise en relation et de coordination. Les transferts sont effectués en dehors de la plateforme. Aucune vérification automatique on-chain ni détention directe par la plateforme n’est effectuée.',
+      'CORIS REACTOR facilite la mise en relation entre membres d’écosystèmes de start-up afin de rechercher des contreparties et de coordonner leurs échanges de crédits internes. La plateforme ne détient pas les crédits et n’exécute pas les transferts entre les comptes des participants.',
     declarativeProofNotice:
-      'Preuve purement déclarative : le réseau, le montant, le destinataire et le TXID éventuel ne sont jamais vérifiés automatiquement sur la blockchain par CORIS REACTOR.',
+      'Les justificatifs et références de transfert éventuellement communiqués par les participants sont déclaratifs. CORIS REACTOR ne vérifie pas automatiquement les opérations sur les réseaux blockchain.',
     escrowConsentNotice:
-      'Le séquestre facultatif nécessite le consentement explicite et distinct du Propriétaire de l’annonce et du Demandeur ainsi qu’un intermédiaire légalement habilité dans le pays concerné. CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.',
+      'Le service de séquestre est facultatif. Il ne peut être envisagé qu’avec l’accord explicite des deux participants et l’intervention d’un prestataire disposant des autorisations légales requises dans le pays concerné. CORIS REACTOR ne reçoit, ne conserve et ne transfère aucun fonds.',
   },
 } as const;
 

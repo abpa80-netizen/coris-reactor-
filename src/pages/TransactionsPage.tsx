@@ -218,13 +218,13 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             Mes échanges et suivi de coordination
           </h1>
           <p className="text-sm text-slate-300 mt-1">
-            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme.
+            Consultez l’avancement de vos échanges de crédits internes convenus avec les autres membres.
           </p>
         </div>
 
         <EmptyState
           title="Session membre requise pour accéder à vos échanges"
-          description="En mode visiteur non connecté, aucune transaction ni demande envoyée n’est accessible. Connectez-vous à votre compte pour consulter le suivi de vos transactions."
+          description="Connectez-vous à votre espace membre pour consulter vos demandes et suivre vos échanges."
           action={
             onActivateDemoSession ? (
               <Button variant="primary" onClick={onActivateDemoSession}>
@@ -245,7 +245,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             Mes échanges et suivi de coordination
           </h1>
           <p className="text-sm text-slate-300 mt-1">
-            Suivi déclaratif de vos échanges P2P convenus entre membres hors plateforme. La clôture exige obligatoirement la confirmation distincte des deux participants (Propriétaire de l’annonce et Demandeur).
+            Consultez l’avancement de vos échanges de crédits internes convenus avec les autres membres. La clôture exige obligatoirement la confirmation distincte des deux participants (Propriétaire de l’annonce et Demandeur).
           </p>
         </div>
 

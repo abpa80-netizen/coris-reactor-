@@ -50,9 +50,9 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Messagerie interne</h1>
+          <h1 className="font-display text-2xl font-bold text-white">Messagerie entre membres</h1>
           <p className="text-sm text-slate-300 mt-1">
-            Échangez directement avec vos contreparties pour coordonner les modalités de règlement hors plateforme.
+            Échangez avec les autres membres pour préciser les modalités de votre échange de crédits internes. Tout règlement externe éventuel est convenu séparément entre les participants.
           </p>
         </div>
 
@@ -74,9 +74,9 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white">Messagerie interne</h1>
+        <h1 className="font-display text-2xl font-bold text-white">Messagerie entre membres</h1>
         <p className="text-sm text-slate-300 mt-1">
-          Échangez directement avec vos contreparties pour coordonner les modalités de règlement hors plateforme.
+          Échangez avec les autres membres pour préciser les modalités de votre échange de crédits internes. Tout règlement externe éventuel est convenu séparément entre les participants.
         </p>
       </div>
 
@@ -187,7 +187,7 @@ export const MessagingPage: React.FC<MessagingPageProps> = ({
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Écrire un message à votre contrepartie..."
+                placeholder="Rédigez votre message..."
                 className="flex-1 h-11 sm:h-10 px-3.5 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
               />
               <Button

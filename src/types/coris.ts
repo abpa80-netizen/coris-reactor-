@@ -93,6 +93,7 @@ export interface UserProfile {
   handle: string;
   email: string;
   phone: string;
+  isAnonymous?: boolean;
   country: string;
   city: string;
   role: UserRole;

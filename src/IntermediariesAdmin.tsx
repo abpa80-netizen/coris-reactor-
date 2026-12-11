@@ -115,6 +115,8 @@ export default function IntermediariesAdmin() {
       display_name: form.display_name.trim(),
       country: form.country.trim(),
       description: form.description.trim() || null,
+      is_active: form.moderator_status === 'active',
+      updated_at: new Date().toISOString(),
     };
     const privatePayload = {
       city: form.city.trim() || null,

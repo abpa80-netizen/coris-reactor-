@@ -144,8 +144,52 @@ export default function App() {
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [intermediaries, setIntermediaries] = useState<Intermediary[]>([]);
+  const [intermediariesLoading, setIntermediariesLoading] = useState(true);
+  const [intermediariesError, setIntermediariesError] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  // Annuaire public : uniquement les colonnes publiques de la table intermediaries.
+  // Les coordonnées et notes de intermediary_admin_details ne sont jamais chargées ici.
+  useEffect(() => {
+    if (!supabase) {
+      setIntermediariesLoading(false);
+      setIntermediariesError('Connexion à la base de données indisponible.');
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from('intermediaries')
+        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (cancelled) return;
+      if (error) {
+        console.error('Chargement de l’annuaire public des modérateurs impossible:', error.message);
+        setIntermediaries([]);
+        setIntermediariesError('Impossible de charger les modérateurs pour le moment.');
+      } else {
+        setIntermediaries((data ?? []).map((row: any) => ({
+          id: row.id,
+          fullName: row.display_name,
+          country: row.country,
+          city: '',
+          coveredCountries: row.country ? [row.country] : [],
+          active: row.is_active === true,
+          legalCustodyAuthorized: row.legal_custody_authorized === true,
+          legalAuthorizationVerified: row.legal_authorization_verified === true,
+          roleScopeDescription: row.description || 'Modérateur de coordination CORIS REACTOR.',
+          languages: [],
+          completedCoordinations: 0,
+          isDemo: false,
+        })));
+        setIntermediariesError('');
+      }
+      setIntermediariesLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -1743,7 +1787,7 @@ export default function App() {
           )}
 
           {activeModule === 'intermediaries' && (
-            <IntermediariesPage intermediaries={intermediaries} />
+            <IntermediariesPage intermediaries={intermediaries} loading={intermediariesLoading} error={intermediariesError} />
           )}
         </main>
 

@@ -55,7 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: 'marketplace',
-          label: 'Marché P2P',
+          label: 'Offres d’échange',
           icon: <Store className="w-4 h-4" aria-hidden="true" />,
           active: activeModule === 'marketplace' && !favoritesMode,
           onClick: () => onSelectModule('marketplace'),
@@ -77,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     {
-      title: 'Opérations P2P',
+      title: 'Échanges entre membres',
       items: [
         {
           id: 'favorites',
@@ -109,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         {
           id: 'intermediaries',
-          label: 'Intermédiaires',
+          label: 'Réseau de coordination',
           icon: <Users className="w-4 h-4" aria-hidden="true" />,
           active: activeModule === 'intermediaries',
           onClick: () => onSelectModule('intermediaries'),
@@ -220,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="text-xs text-slate-300 truncate">
                 {currentUser
                   ? `Mon compte · ${currentUser.country}`
-                  : 'Non connecté · Session démo inactive'}
+                  : 'Visiteur · Non connecté'}
               </div>
             </div>
           </button>

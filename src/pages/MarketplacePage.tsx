@@ -1016,10 +1016,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   <Lock className="w-4 h-4 text-[#E6C776] shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="min-w-0">
                     <div className="font-semibold text-white">
-                      Coordonnées accessibles
+                      Mode de contact
                     </div>
                     <div className="text-[#5EEAD4] mt-0.5 break-words">
-                      {accessibleContact}
+                      {detailOffer.whatsappContactEnabled
+                        ? isOwnOffer
+                          ? 'Vous avez autorisé le contact WhatsApp pour cette annonce. Votre numéro ne figure pas dans le marché public.'
+                          : 'L’annonceur accepte le contact WhatsApp pour cette annonce. Utilisez le bouton « Contacter sur WhatsApp » pour le joindre.'
+                        : accessibleContact}
                     </div>
                   </div>
                 </div>

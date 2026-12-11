@@ -14,10 +14,14 @@ import type { Intermediary } from '../types/coris';
 
 interface IntermediariesPageProps {
   intermediaries: Intermediary[];
+  loading?: boolean;
+  error?: string;
 }
 
 export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
   intermediaries,
+  loading = false,
+  error = '',
 }) => {
   const [countryFilter, setCountryFilter] = useState('Tous les pays');
   const [custodyOnly, setCustodyOnly] = useState(false);
@@ -109,7 +113,10 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
         </span>
       </div>
 
-      {filtered.length === 0 ? (
+      {error && <Card><p role="alert" className="text-xs text-rose-300 text-center py-3">{error}</p></Card>}
+      {loading ? (
+        <Card><p className="text-xs text-slate-300 text-center py-4">Chargement des modérateurs…</p></Card>
+      ) : filtered.length === 0 ? (
         <Card>
           <p className="text-xs text-slate-300 text-center py-4">
             Aucun intermédiaire ne dispose actuellement d’une habilitation légale officielle vérifiée dans CORIS REACTOR. Le séquestre facultatif reste en attente tant qu’un intermédiaire légalement habilité dans le pays concerné n’est pas attesté.
@@ -136,7 +143,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
                       <div className="text-xs text-slate-300 mt-0.5 flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-[#2DD4BF]" />
                         <span>
-                          {item.city}, {item.country}
+                          {[item.city, item.country].filter(Boolean).join(', ')}
                         </span>
                         {item.organization && (
                           <>
@@ -150,7 +157,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
                     {item.active ? (
                       <StatusBadge tone="success" label="Actif" />
                     ) : (
-                      <StatusBadge tone="neutral" label="En pause" />
+                      <StatusBadge tone="neutral" label="En attente" />
                     )}
                   </div>
 
@@ -169,7 +176,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
                   </div>
 
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    {item.roleScopeDescription}
+                    {item.roleScopeDescription || 'Modérateur de coordination CORIS REACTOR.'}
                   </p>
 
                   {isLegallyAuthorized && item.legalAuthReference && (

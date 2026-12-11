@@ -89,7 +89,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="hidden xl:flex items-center pl-4 ml-2 border-l border-white/10">
           <CorisLogo variant="compact" size="sm" />
           <span className="ml-3 text-xs text-slate-400 whitespace-nowrap">
-            Connecter. Échanger. Développer.
+            Connecter les membres. Faciliter les échanges. Dynamiser les écosystèmes.
           </span>
         </div>
       </div>

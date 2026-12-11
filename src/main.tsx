@@ -1,12 +1,9 @@
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
-import AdminApp from './AdminApp.tsx';
 import './index.css';
 
-const isAdminBuild = import.meta.env.VITE_APP_MODE === 'admin';
-
-if (!isAdminBuild && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   registerSW({
     immediate: true,
     onRegisteredSW(_swUrl, registration) {
@@ -25,4 +22,4 @@ if (!isAdminBuild && typeof window !== 'undefined' && 'serviceWorker' in navigat
   });
 }
 
-createRoot(document.getElementById('root')!).render(isAdminBuild ? <AdminApp /> : <App />);
+createRoot(document.getElementById('root')!).render(<App />);

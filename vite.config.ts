@@ -12,8 +12,12 @@ export default defineConfig(({mode}) => {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
-        disable: isAdminBuild,
+      ...(isAdminBuild ? [{
+        name: 'coris-admin-entry',
+        transformIndexHtml(html: string) {
+          return html.replace('/src/main.tsx', '/src/admin-main.tsx');
+        },
+      }] : [VitePWA({
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'sw.ts',
@@ -58,7 +62,7 @@ export default defineConfig(({mode}) => {
           enabled: true,
           type: 'module',
         },
-      }),
+      })]),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

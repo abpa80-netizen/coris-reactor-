@@ -536,6 +536,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           <p className="text-xs text-slate-300 mt-3">Votre numéro WhatsApp est enregistré comme coordonnée privée. Sa vérification s’effectue séparément par l’équipe CORIS.</p>
         </Card>
       ) : (
+      <>
       <Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
@@ -590,6 +591,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           Voulez-vous fermer votre session actuelle et revenir à l’accueil ?
         </p>
       </Modal>
+      </>
       )}
     </div>
   );

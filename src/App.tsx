@@ -1622,6 +1622,21 @@ export default function App() {
     await reloadConversations();
   };
 
+  const handleContactWhatsApp = useCallback(async (offerId: string): Promise<{ ok: boolean; url?: string; message?: string }> => {
+    if (!supabase) return { ok: false, message: 'Connexion Supabase indisponible.' };
+    const { data, error } = await supabase.functions.invoke('offer-whatsapp-contact', {
+      body: { offerId },
+    });
+    if (error) {
+      console.error('Ouverture du contact WhatsApp impossible:', error.message);
+      return { ok: false, message: 'Impossible d’ouvrir WhatsApp pour cette annonce. Réessayez plus tard.' };
+    }
+    if (typeof data?.whatsappUrl !== 'string' || !data.whatsappUrl.startsWith('https://wa.me/')) {
+      return { ok: false, message: data?.error || 'Le contact WhatsApp n’est pas disponible pour cette annonce.' };
+    }
+    return { ok: true, url: data.whatsappUrl };
+  }, []);
+
   const handleTestEmail = async (): Promise<{ ok: boolean; message: string }> => {
     if (!supabase) return { ok: false, message: 'Connexion Supabase indisponible.' };
     const { data, error } = await supabase.functions.invoke('test-email', { method: 'POST' });
@@ -1715,6 +1730,7 @@ export default function App() {
               onClearPreselectedOffer={() => setSelectedOfferId(null)}
               onClearPreselectedMode={() => setPreselectedMode(null)}
               onContactAuthor={handleContactAuthor}
+              onContactWhatsApp={handleContactWhatsApp}
               onCreateExchangeRequest={handleCreateExchangeRequest}
               onGoToTransactions={() => handleNavigateModule('transactions')}
               onActivateDemoSession={handleActivateDemoSession}

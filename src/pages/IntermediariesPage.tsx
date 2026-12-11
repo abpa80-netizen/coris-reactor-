@@ -119,7 +119,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       ) : filtered.length === 0 ? (
         <Card>
           <p className="text-xs text-slate-300 text-center py-4">
-            Aucun intermédiaire ne dispose actuellement d’une habilitation légale officielle vérifiée dans CORIS REACTOR. Le séquestre facultatif reste en attente tant qu’un intermédiaire légalement habilité dans le pays concerné n’est pas attesté.
+            Aucun modérateur de coordination n’est actuellement publié. Les modérateurs suspendus ne sont pas affichés. Le séquestre facultatif reste séparément bloqué tant qu’un intermédiaire légalement habilité n’est pas officiellement vérifié.
           </p>
         </Card>
       ) : (

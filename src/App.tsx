@@ -112,6 +112,7 @@ function mapDatabaseOffer(row: any): Offer {
     available, wantedOptions, country: row.country, paymentMethods: [],
     transactionMode: row.mode === 'optional_escrow' ? 'escrow_optional' : 'p2p_direct',
     terms: row.terms || row.description || '', contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
+    whatsappContactEnabled: row.whatsapp_contact_enabled === true,
     status: row.status === 'active' ? 'active' : row.status === 'paused' ? 'paused' : 'closed',
     createdAt: row.created_at, expiresAt: row.expires_at || undefined,
     validUntil: row.expires_at || undefined, requestsCount: 0, isDemo: false,
@@ -121,7 +122,7 @@ function mapDatabaseOffer(row: any): Offer {
 const IS_DEV = Boolean(import.meta.env?.DEV);
 
 const OFFER_SELECT_COLUMNS =
-  'id, owner_id, available_amount, country, city, mode, description, terms, status, created_at, expires_at, ' +
+  'id, owner_id, available_amount, country, city, mode, description, terms, status, whatsapp_contact_enabled, created_at, expires_at, ' +
   'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
   'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))';
 
@@ -1316,6 +1317,7 @@ export default function App() {
         mode: newOffer.transactionMode === 'escrow_optional' ? 'optional_escrow' : 'direct',
         description: newOffer.terms,
         terms: newOffer.terms,
+        whatsapp_contact_enabled: newOffer.whatsappContactEnabled === true,
         status: 'active',
       })
       .select('id, created_at')

@@ -63,13 +63,15 @@ CREATE POLICY push_subscriptions_delete_own
 CREATE OR REPLACE FUNCTION public.set_push_subscriptions_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = public
+SET search_path = ''
 AS $$
 BEGIN
   NEW.updated_at = now();
   RETURN NEW;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.set_push_subscriptions_updated_at() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS trg_push_subscriptions_updated_at ON public.push_subscriptions;
 CREATE TRIGGER trg_push_subscriptions_updated_at
@@ -88,7 +90,7 @@ CREATE OR REPLACE FUNCTION public.upsert_push_subscription(
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   v_user_id uuid := auth.uid();
@@ -143,6 +145,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.upsert_push_subscription(text, text, text, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.upsert_push_subscription(text, text, text, text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.upsert_push_subscription(text, text, text, text) TO authenticated;
 
 -- Supprime uniquement l'abonnement correspondant à l'appareil courant et à l'utilisateur connecté.
@@ -152,7 +155,7 @@ CREATE OR REPLACE FUNCTION public.delete_push_subscription(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   v_endpoint text := trim(COALESCE(p_endpoint, ''));
@@ -176,4 +179,5 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.delete_push_subscription(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.delete_push_subscription(text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.delete_push_subscription(text) TO authenticated;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownToLine, ArrowUpRight, FileText, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, Wallet, XCircle } from 'lucide-react';
+import { Activity, ArrowUpRight, FileText, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 type TabKey = 'dashboard' | 'profiles' | 'offers' | 'requests' | 'transactions';

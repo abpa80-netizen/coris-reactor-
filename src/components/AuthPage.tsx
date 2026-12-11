@@ -11,7 +11,7 @@ interface AuthPageProps {
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMode = false, onPasswordUpdated }) => {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>('signup');
   const [forgotPassword, setForgotPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -176,7 +176,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
           <LockKeyhole className="w-6 h-6 text-[#E6C776]" />
         </div>
         <h1 className="font-display text-2xl font-bold text-white">Bienvenue sur CORIS REACTOR</h1>
-        <p className="text-sm text-slate-300 mt-2">Connectez-vous à votre espace membre ou inscrivez-vous avec votre numéro WhatsApp pour rejoindre la communauté.</p>
+        <p className="text-sm text-slate-300 mt-2">Votre session est conservée automatiquement sur cet appareil. Créez votre compte avec vos coordonnées WhatsApp pour rejoindre la communauté.</p>
       </div>
 
       {recoveryMode ? (
@@ -199,13 +199,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
         </Card>
       ) : (
       <Card>
-        <div className="flex gap-2 p-1 rounded-xl bg-[#060E1F] border border-white/10 mb-5">
-          <button type="button" onClick={() => switchMode('login')} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'login' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
-            Connexion
-          </button>
-          <button type="button" onClick={() => switchMode('signup')} className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors ${mode === 'signup' ? 'bg-[#2DD4BF] text-[#061022]' : 'text-slate-300 hover:text-white'}`}>
-            Créer un compte
-          </button>
+        <div className="mb-5 text-center">
+          <h2 className="text-lg font-semibold text-white">Créer votre compte membre</h2>
+          <p className="text-xs text-slate-400 mt-1">Aucun e-mail ni mot de passe requis.</p>
         </div>
 
         {!isSupabaseConfigured && (
@@ -264,7 +260,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthenticated, recoveryMod
           </Button>
         </form>
         )}
-        <p className="text-[11px] text-slate-400 mt-4 text-center">{mode === 'signup' ? 'Votre session sera conservée sur cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : la récupération sur un autre appareil n’est pas encore disponible.' : 'Vos identifiants sont protégés par le service d’authentification. Ne communiquez jamais votre mot de passe.'}</p>
+        <p className="text-[11px] text-slate-400 mt-4 text-center">Votre session sera restaurée automatiquement sur cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : la récupération d’un compte sur un autre appareil n’est pas encore disponible. Si vous avez déjà un compte mais que votre session a disparu, contactez l’assistance avant de créer un nouveau compte.</p>
       </Card>
       )}
     </div>

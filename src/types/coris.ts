@@ -42,7 +42,7 @@ export type OfferStatus = 'active' | 'paused' | 'closed';
 
 export type VerificationStatus = 'unverified' | 'pending' | 'verified';
 
-export type UserRole = 'member' | 'intermediary';
+export type UserRole = 'member' | 'intermediary' | 'admin';
 
 export type ContactPrivacy = 'internal_only' | 'accepted_transaction_only';
 

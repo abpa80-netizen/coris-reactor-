@@ -81,6 +81,14 @@ export default defineConfig(({mode}) => {
         },
       },
     ],
+    build: {
+      // Both projects emit dist/index.html; the admin project never bundles the public PWA entry.
+      rollupOptions: {
+        input: {
+          index: path.resolve(__dirname, isAdminBuild ? 'admin.html' : 'index.html'),
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

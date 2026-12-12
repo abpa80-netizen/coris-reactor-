@@ -1678,7 +1678,6 @@ export default function App() {
         onSelectModule={handleNavigateModule}
         onSelectFavorites={handleOpenFavorites}
         currentUser={currentUser}
-        unreadMessagesCount={unreadMessagesCount}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -1686,7 +1685,6 @@ export default function App() {
           activeModule={activeModule}
           moduleTitle={moduleTitle}
           currentUser={currentUser}
-          unreadMessagesCount={unreadMessagesCount}
           onNavigate={handleNavigateModule}
           onOpenHelp={handleOpenHelpInMenu}
           notifications={visibleNotifications}
@@ -1819,7 +1817,6 @@ export default function App() {
               myOffersCount={myOffersCount}
               activeExchangesCount={activeExchangesCount}
               favoritesCount={favoriteOfferIds.length}
-              unreadMessagesCount={unreadMessagesCount}
               notifications={visibleNotifications}
               preferredLanguage={currentUser?.preferredLanguage || 'fr'}
               appPreferences={appPreferences}

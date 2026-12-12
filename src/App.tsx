@@ -297,6 +297,34 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!supabase) return;
+    let lastActivityWrite = 0;
+    const markMemberActivity = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastActivityWrite < 60_000) return;
+      lastActivityWrite = now;
+      void supabase.auth.getSession().then(({ data }) => {
+        const userId = data.session?.user?.id;
+        if (!userId) return;
+        void supabase.from('profiles')
+          .update({ last_seen_at: new Date(now).toISOString() })
+          .eq('id', userId);
+      });
+    };
+    window.addEventListener('pointerdown', markMemberActivity, { passive: true });
+    window.addEventListener('keydown', markMemberActivity);
+    window.addEventListener('focus', markMemberActivity);
+    document.addEventListener('visibilitychange', markMemberActivity);
+    return () => {
+      window.removeEventListener('pointerdown', markMemberActivity);
+      window.removeEventListener('keydown', markMemberActivity);
+      window.removeEventListener('focus', markMemberActivity);
+      document.removeEventListener('visibilitychange', markMemberActivity);
+    };
+  }, []);
+
   const marketplaceLoadSeqRef = useRef(0);
   const marketplaceChannelTeardownRef = useRef<Promise<unknown>>(Promise.resolve());
 

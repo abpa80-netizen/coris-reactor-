@@ -1195,22 +1195,6 @@ export default function App() {
   };
 
   // La messagerie interne reste strictement distincte des demandes officielles et des transactions.
-  const handleContactAuthor = async (offer: Offer, _selectedOption?: WantedOption) => {
-    if (!actorUserId || !supabase) {
-      setActiveModule('account');
-      return;
-    }
-    if (offer.authorId === actorUserId) return;
-    const { data, error } = await supabase.rpc('open_offer_conversation', { p_offer_id: offer.id });
-    if (error || !data) {
-      console.error('Ouverture de la conversation impossible:', error?.message);
-      return;
-    }
-    await reloadConversations();
-    setActiveConversationId(data as string);
-    setActiveModule('messaging');
-  };
-
   const handleCreateExchangeRequest = async (params: {
     offer: Offer;
     selectedOption: WantedOption;
@@ -1726,7 +1710,6 @@ export default function App() {
               preselectedMode={preselectedMode}
               onClearPreselectedOffer={() => setSelectedOfferId(null)}
               onClearPreselectedMode={() => setPreselectedMode(null)}
-              onContactAuthor={handleContactAuthor}
               onContactWhatsApp={handleContactWhatsApp}
               onCreateExchangeRequest={handleCreateExchangeRequest}
               onGoToTransactions={() => handleNavigateModule('transactions')}

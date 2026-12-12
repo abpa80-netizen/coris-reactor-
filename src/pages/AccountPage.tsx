@@ -575,7 +575,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
       {/* 4. Session et déconnexion */}
       {currentUser.isAnonymous ? (
         <Card title="Protection de votre session">
-          <p className="text-sm text-amber-200 leading-relaxed">Ce compte WhatsApp utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, le compte ne pourra pas être récupéré pour le moment.</p>
+          <p className="text-sm text-amber-200 leading-relaxed">Ce compte utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, contactez l’administration. Un compte sans activité pendant 90 jours est supprimé ; les historiques nécessaires peuvent être conservés sous forme anonymisée.</p>
           <p className="text-xs text-slate-300 mt-3">Votre numéro WhatsApp est enregistré comme coordonnée privée. Sa vérification s’effectue séparément par l’équipe CORIS.</p>
         </Card>
       ) : (

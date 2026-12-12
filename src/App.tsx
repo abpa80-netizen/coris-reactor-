@@ -1012,11 +1012,6 @@ export default function App() {
     [actorUserId, transactions]
   );
 
-  const unreadMessagesCount = useMemo(
-    () => visibleConversations.reduce((sum, c) => sum + c.unreadCount, 0),
-    [visibleConversations]
-  );
-
   const activeExchangesCount = useMemo(
     () =>
       visibleTransactions.filter(

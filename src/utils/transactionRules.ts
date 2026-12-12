@@ -700,15 +700,14 @@ export function requestOrConfirmTransactionCancellation(
  * - Seul le propriétaire authentifié peut réactiver son annonce.
  * - Une annonce liée à une transaction `completed` reste fermée (`closed`).
  * - Une annonce liée à une transaction active ne peut pas être réactivée.
- * - Une annonce expirée ne peut pas être réactivée.
+ * - Une annonce expirée peut être réactivée par son propriétaire, ce qui renouvelle sa validité de sept jours.
  * - Après annulation confirmée (`cancelled`), l'annonce peut être réactivée par son propriétaire si elle est toujours valide.
  */
 export function canReactivateOffer(
   offer: Offer,
   transactions: Transaction[],
   actingUserId: string,
-  nowMs = Date.now()
-): RuleCheckResult {
+ ): RuleCheckResult {
   const uid = normalizeActingUserId(actingUserId);
   if (!uid || !isOfferOwnedByUser(offer, uid)) {
     return {
@@ -738,13 +737,6 @@ export function canReactivateOffer(
         'Impossible de réactiver l’annonce : une transaction active est actuellement en cours.',
     };
   }
-  if (isOfferExpired(offer, nowMs)) {
-    return {
-      allowed: false,
-      reason: 'Impossible de réactiver une annonce expirée.',
-    };
-  }
-
   return { allowed: true };
 }
 

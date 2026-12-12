@@ -706,8 +706,8 @@ export function requestOrConfirmTransactionCancellation(
 export function canReactivateOffer(
   offer: Offer,
   transactions: Transaction[],
-  actingUserId: string,
- ): RuleCheckResult {
+  actingUserId: string
+): RuleCheckResult {
   const uid = normalizeActingUserId(actingUserId);
   if (!uid || !isOfferOwnedByUser(offer, uid)) {
     return {

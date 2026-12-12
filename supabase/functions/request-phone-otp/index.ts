@@ -73,10 +73,11 @@ Deno.serve(async (req: Request) => {
     const { count: phoneCount, error: duplicateError } = await admin
       .from('private_contacts')
       .select('user_id', { count: 'exact', head: true })
-      .eq('phone', phone);
+      .eq('phone', phone)
+      .neq('user_id', userData.user.id);
     if (duplicateError) throw duplicateError;
-    if ((phoneCount || 0) > 1) {
-      return json({ error: 'Ce numéro est déjà associé à un compte CORIS. Contactez le support pour régulariser l’accès.' }, 409);
+    if ((phoneCount || 0) > 0) {
+      return json({ error: 'Ce numéro est déjà associé à un autre compte CORIS. Contactez le support pour régulariser l’accès.' }, 409);
     }
 
     const { count, error: countError } = await admin

@@ -808,18 +808,6 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               <Button variant="secondary" onClick={closeOfferDetails}>
                 Fermer
               </Button>
-              <Button
-                variant="primary"
-                icon={<ArrowRight className="w-4 h-4" />}
-                onClick={() => {
-                  const chosenOffer = detailOffer;
-                  const chosenOption = selectedOption;
-                  closeOfferDetails();
-                  onContactAuthor(chosenOffer, chosenOption);
-                }}
-              >
-                Contacter le membre
-              </Button>
             </>
           )
         }

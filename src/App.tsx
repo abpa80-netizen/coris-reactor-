@@ -14,7 +14,6 @@ import { MenuPage, type AppPreferences, type MenuSubView } from './pages/MenuPag
 import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import { AuthPage } from './components/AuthPage';
-import { PhoneVerificationCard } from './components/PhoneVerificationCard';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { usePushNotifications } from './hooks/usePushNotifications';
 import { cleanupPushOnLogout } from './utils/pushNotifications';
@@ -129,11 +128,10 @@ const OFFER_SELECT_COLUMNS =
 
 export default function App() {
   const { t } = useTranslation();
-  const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [activeModule, setActiveModule] = useState<ModuleId>('marketplace');
   const [, setLogoutBannerVisible] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [logoutInProgress, setLogoutInProgress] = useState(false);
-  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
   const logoutPromiseRef = useRef<Promise<void> | null>(null);
 
   // L'identité membre provient exclusivement de Supabase Auth.
@@ -283,11 +281,6 @@ export default function App() {
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setPasswordRecoveryMode(true);
-        setSessionLoading(false);
-        return;
-      }
       // Laisser le callback Auth se terminer avant toute requête Supabase supplémentaire.
       Promise.resolve().then(() => {
         if (active) applySession(session);
@@ -494,7 +487,7 @@ export default function App() {
       isDemo: false,
     });
     setSessionLoading(false);
-    setActiveModule('dashboard');
+    setActiveModule('marketplace');
   };
 
   // Favorites & cross-module navigation context
@@ -814,7 +807,6 @@ export default function App() {
         candidate === 'dashboard' ||
         candidate === 'my-offers' ||
         candidate === 'transactions' ||
-        candidate === 'messaging' ||
         candidate === 'menu'
       ) {
         if (candidate === 'menu') {
@@ -1054,6 +1046,14 @@ export default function App() {
   };
 
   const handleNavigateModule = (module: ModuleId) => {
+    if (module === 'messaging') {
+      setActiveModule('marketplace');
+      return;
+    }
+    if (!currentUser && ['publish', 'my-offers', 'transactions', 'menu'].includes(module)) {
+      setActiveModule('account');
+      return;
+    }
     setFavoritesMode(false);
     setLogoutBannerVisible(false);
     if (module === 'menu') {
@@ -1137,7 +1137,7 @@ export default function App() {
         }
       } finally {
         setCurrentUser(null);
-        setActiveModule('dashboard');
+        setActiveModule('marketplace');
         setLogoutInProgress(false);
         logoutPromiseRef.current = null;
       }
@@ -1659,32 +1659,12 @@ export default function App() {
     );
   };
 
-  if (passwordRecoveryMode) {
-    return <div className="min-h-screen coris-ambient-bg px-4"><AuthPage recoveryMode onAuthenticated={() => setPasswordRecoveryMode(false)} onPasswordUpdated={() => setPasswordRecoveryMode(false)} /></div>;
-  }
-
   if (sessionLoading || logoutInProgress) {
     return (
       <div className="min-h-screen flex items-center justify-center coris-ambient-bg text-sm text-slate-300">
         {logoutInProgress
           ? 'Fermeture de votre session CORIS REACTOR…'
           : 'Chargement de votre session CORIS REACTOR…'}
-      </div>
-    );
-  }
-
-  if (currentUser?.verificationStatus === 'pending') {
-    return (
-      <div className="min-h-screen coris-ambient-bg px-4 py-8 text-white">
-        <div className="mx-auto max-w-xl space-y-5">
-          <div className="text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E6C776]">CORIS REACTOR</p>
-            <h1 className="mt-2 font-display text-2xl font-bold">Activation de votre compte</h1>
-            <p className="mt-2 text-sm text-slate-300">La validation de votre numéro WhatsApp est nécessaire pour accéder à l’espace membre.</p>
-          </div>
-          <PhoneVerificationCard currentUser={currentUser} onStatusRefresh={handleAuthenticated} />
-          <button type="button" onClick={() => void handleLogout()} className="w-full text-sm text-slate-400 underline">Fermer ma session</button>
-        </div>
       </div>
     );
   }

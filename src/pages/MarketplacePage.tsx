@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
   ShieldCheck,
-  ArrowRight,
   ArrowLeftRight,
   Heart,
   Lock,
@@ -55,7 +54,6 @@ interface MarketplacePageProps {
   preselectedMode?: TransactionMode | null;
   onClearPreselectedOffer?: () => void;
   onClearPreselectedMode?: () => void;
-  onContactAuthor: (offer: Offer, selectedOption?: WantedOption) => void;
   onContactWhatsApp?: (offerId: string) => Promise<{ ok: boolean; url?: string; message?: string }>;
   onCreateExchangeRequest?: (params: {
     offer: Offer;
@@ -156,7 +154,6 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   preselectedMode,
   onClearPreselectedOffer,
   onClearPreselectedMode,
-  onContactAuthor,
   onContactWhatsApp,
   onCreateExchangeRequest,
   onGoToTransactions,
@@ -807,18 +804,6 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             <>
               <Button variant="secondary" onClick={closeOfferDetails}>
                 Fermer
-              </Button>
-              <Button
-                variant="primary"
-                icon={<ArrowRight className="w-4 h-4" />}
-                onClick={() => {
-                  const chosenOffer = detailOffer;
-                  const chosenOption = selectedOption;
-                  closeOfferDetails();
-                  onContactAuthor(chosenOffer, chosenOption);
-                }}
-              >
-                Contacter le membre
               </Button>
             </>
           )

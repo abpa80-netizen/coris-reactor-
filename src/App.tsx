@@ -128,11 +128,10 @@ const OFFER_SELECT_COLUMNS =
 
 export default function App() {
   const { t } = useTranslation();
-  const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [activeModule, setActiveModule] = useState<ModuleId>('marketplace');
   const [, setLogoutBannerVisible] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [logoutInProgress, setLogoutInProgress] = useState(false);
-  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
   const logoutPromiseRef = useRef<Promise<void> | null>(null);
 
   // L'identité membre provient exclusivement de Supabase Auth.
@@ -224,11 +223,15 @@ export default function App() {
 
         const { data, error } = await client
           .from('profiles')
-          .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
+          .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, avatar_url, created_at')
           .eq('id', session.user.id)
           .maybeSingle();
 
         if (!active || taskId !== latestSessionTask) return;
+        void client.from('profiles')
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq('id', session.user.id);
+
         if (error) {
           // Une erreur de lecture du profil ne doit pas annuler une session Auth valide.
           console.error('Impossible de charger le profil membre:', error.message);
@@ -267,7 +270,8 @@ export default function App() {
           country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
           city: data?.city || '',
           role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-          verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+          verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'grandfathered' ? 'grandfathered' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+          avatarUrl: data?.avatar_url || undefined,
           kycLevel: 'Non vérifié (déclaratif)',
           joinedAt: createdAt.toLocaleDateString('fr-FR'),
           completedExchanges: data?.completed_exchanges || 0,
@@ -280,12 +284,7 @@ export default function App() {
       })();
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setPasswordRecoveryMode(true);
-        setSessionLoading(false);
-        return;
-      }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       // Laisser le callback Auth se terminer avant toute requête Supabase supplémentaire.
       Promise.resolve().then(() => {
         if (active) applySession(session);
@@ -295,6 +294,34 @@ export default function App() {
     return () => {
       active = false;
       subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let lastActivityWrite = 0;
+    const markMemberActivity = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastActivityWrite < 60_000) return;
+      lastActivityWrite = now;
+      void supabase.auth.getSession().then(({ data }) => {
+        const userId = data.session?.user?.id;
+        if (!userId) return;
+        void supabase.from('profiles')
+          .update({ last_seen_at: new Date(now).toISOString() })
+          .eq('id', userId);
+      });
+    };
+    window.addEventListener('pointerdown', markMemberActivity, { passive: true });
+    window.addEventListener('keydown', markMemberActivity);
+    window.addEventListener('focus', markMemberActivity);
+    document.addEventListener('visibilitychange', markMemberActivity);
+    return () => {
+      window.removeEventListener('pointerdown', markMemberActivity);
+      window.removeEventListener('keydown', markMemberActivity);
+      window.removeEventListener('focus', markMemberActivity);
+      document.removeEventListener('visibilitychange', markMemberActivity);
     };
   }, []);
 
@@ -441,7 +468,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
+      .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, avatar_url, created_at')
       .eq('id', session.user.id)
       .maybeSingle();
     if (error) {
@@ -481,7 +508,8 @@ export default function App() {
       country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
       city: data?.city || '',
       role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-      verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+      verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'grandfathered' ? 'grandfathered' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+          avatarUrl: data?.avatar_url || undefined,
       kycLevel: 'Non vérifié (déclaratif)',
       joinedAt: createdAt.toLocaleDateString('fr-FR'),
       completedExchanges: data?.completed_exchanges || 0,
@@ -491,7 +519,7 @@ export default function App() {
       isDemo: false,
     });
     setSessionLoading(false);
-    setActiveModule('dashboard');
+    setActiveModule('marketplace');
   };
 
   // Favorites & cross-module navigation context
@@ -811,7 +839,6 @@ export default function App() {
         candidate === 'dashboard' ||
         candidate === 'my-offers' ||
         candidate === 'transactions' ||
-        candidate === 'messaging' ||
         candidate === 'menu'
       ) {
         if (candidate === 'menu') {
@@ -985,11 +1012,6 @@ export default function App() {
     [actorUserId, transactions]
   );
 
-  const unreadMessagesCount = useMemo(
-    () => visibleConversations.reduce((sum, c) => sum + c.unreadCount, 0),
-    [visibleConversations]
-  );
-
   const activeExchangesCount = useMemo(
     () =>
       visibleTransactions.filter(
@@ -1051,6 +1073,14 @@ export default function App() {
   };
 
   const handleNavigateModule = (module: ModuleId) => {
+    if (module === 'messaging') {
+      setActiveModule('marketplace');
+      return;
+    }
+    if (!currentUser && ['publish', 'my-offers', 'transactions', 'menu'].includes(module)) {
+      setActiveModule('account');
+      return;
+    }
     setFavoritesMode(false);
     setLogoutBannerVisible(false);
     if (module === 'menu') {
@@ -1134,7 +1164,7 @@ export default function App() {
         }
       } finally {
         setCurrentUser(null);
-        setActiveModule('dashboard');
+        setActiveModule('marketplace');
         setLogoutInProgress(false);
         logoutPromiseRef.current = null;
       }
@@ -1192,22 +1222,6 @@ export default function App() {
   };
 
   // La messagerie interne reste strictement distincte des demandes officielles et des transactions.
-  const handleContactAuthor = async (offer: Offer, _selectedOption?: WantedOption) => {
-    if (!actorUserId || !supabase) {
-      setActiveModule('account');
-      return;
-    }
-    if (offer.authorId === actorUserId) return;
-    const { data, error } = await supabase.rpc('open_offer_conversation', { p_offer_id: offer.id });
-    if (error || !data) {
-      console.error('Ouverture de la conversation impossible:', error?.message);
-      return;
-    }
-    await reloadConversations();
-    setActiveConversationId(data as string);
-    setActiveModule('messaging');
-  };
-
   const handleCreateExchangeRequest = async (params: {
     offer: Offer;
     selectedOption: WantedOption;
@@ -1319,6 +1333,7 @@ export default function App() {
         terms: newOffer.terms,
         whatsapp_contact_enabled: newOffer.whatsappContactEnabled === true,
         status: 'active',
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       })
       .select('id, created_at')
       .single();
@@ -1368,7 +1383,7 @@ export default function App() {
     if (target.status !== 'active' && !canReactivateOffer(target, transactions, actorUserId).allowed) return;
     const nextStatus = target.status === 'active' ? 'paused' : 'active';
     const { error } = await supabase.from('offers')
-      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .update({ status: nextStatus, updated_at: new Date().toISOString(), ...(nextStatus === 'active' ? { expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() } : {}) })
       .eq('id', offerId).eq('owner_id', actorUserId);
     if (error) {
       console.error('Modification du statut de l’annonce impossible:', error.message);
@@ -1656,10 +1671,6 @@ export default function App() {
     );
   };
 
-  if (passwordRecoveryMode) {
-    return <div className="min-h-screen coris-ambient-bg px-4"><AuthPage recoveryMode onAuthenticated={() => setPasswordRecoveryMode(false)} onPasswordUpdated={() => setPasswordRecoveryMode(false)} /></div>;
-  }
-
   if (sessionLoading || logoutInProgress) {
     return (
       <div className="min-h-screen flex items-center justify-center coris-ambient-bg text-sm text-slate-300">
@@ -1679,7 +1690,6 @@ export default function App() {
         onSelectModule={handleNavigateModule}
         onSelectFavorites={handleOpenFavorites}
         currentUser={currentUser}
-        unreadMessagesCount={unreadMessagesCount}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -1687,7 +1697,6 @@ export default function App() {
           activeModule={activeModule}
           moduleTitle={moduleTitle}
           currentUser={currentUser}
-          unreadMessagesCount={unreadMessagesCount}
           onNavigate={handleNavigateModule}
           onOpenHelp={handleOpenHelpInMenu}
           notifications={visibleNotifications}
@@ -1729,7 +1738,6 @@ export default function App() {
               preselectedMode={preselectedMode}
               onClearPreselectedOffer={() => setSelectedOfferId(null)}
               onClearPreselectedMode={() => setPreselectedMode(null)}
-              onContactAuthor={handleContactAuthor}
               onContactWhatsApp={handleContactWhatsApp}
               onCreateExchangeRequest={handleCreateExchangeRequest}
               onGoToTransactions={() => handleNavigateModule('transactions')}
@@ -1820,7 +1828,6 @@ export default function App() {
               myOffersCount={myOffersCount}
               activeExchangesCount={activeExchangesCount}
               favoritesCount={favoriteOfferIds.length}
-              unreadMessagesCount={unreadMessagesCount}
               notifications={visibleNotifications}
               preferredLanguage={currentUser?.preferredLanguage || 'fr'}
               appPreferences={appPreferences}

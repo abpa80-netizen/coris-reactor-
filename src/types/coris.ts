@@ -40,7 +40,7 @@ export type TransactionMode = 'p2p_direct' | 'escrow_optional';
 
 export type OfferStatus = 'active' | 'paused' | 'closed';
 
-export type VerificationStatus = 'unverified' | 'pending' | 'verified';
+export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'grandfathered';
 
 export type UserRole = 'member' | 'intermediary' | 'admin';
 

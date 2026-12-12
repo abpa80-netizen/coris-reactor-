@@ -14,6 +14,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
+import { supabase } from '../lib/supabase';
 import { PushNotificationSettings } from '../components/pwa/PushNotificationSettings';
 import type { UsePushNotificationsResult } from '../hooks/usePushNotifications';
 import {
@@ -94,6 +95,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [emailTestLoading, setEmailTestLoading] = useState(false);
   const [emailTestMessage, setEmailTestMessage] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
 
   useEffect(() => {
     if (!currentUser) return;
@@ -158,18 +161,58 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     setTimeout(() => setSavedToast(null), 3200);
   };
 
-  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateProfile({ avatarUrl: reader.result });
-        triggerToast('Photo de profil mise à jour.');
-      }
-    };
-    reader.readAsDataURL(file);
     e.target.value = '';
+    if (!file) return;
+    setAvatarError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setAvatarError('Choisissez une image JPG, PNG ou WebP.');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setAvatarError('La photo ne doit pas dépasser 3 Mo.');
+      return;
+    }
+    if (!supabase) {
+      setAvatarError('Service de stockage indisponible.');
+      return;
+    }
+    setAvatarUploading(true);
+    try {
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = currentUser.id + '/avatar.' + extension;
+      const { error: uploadError } = await supabase.storage.from('coris-avatars').upload(path, file, {
+        upsert: true, contentType: file.type, cacheControl: '3600',
+      });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from('coris-avatars').getPublicUrl(path);
+      const avatarUrl = data.publicUrl + '?v=' + Date.now();
+      const { error: profileError } = await supabase.from('profiles')
+        .update({ avatar_url: avatarUrl }).eq('id', currentUser.id);
+      if (profileError) throw profileError;
+      onUpdateProfile({ avatarUrl });
+      triggerToast('Photo de profil enregistrée.');
+    } catch (error) {
+      console.error('Enregistrement de la photo impossible:', error);
+      setAvatarError('La photo n’a pas pu être enregistrée. Réessayez.');
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!supabase) return;
+    setAvatarUploading(true);
+    setAvatarError('');
+    const { error } = await supabase.from('profiles').update({ avatar_url: null }).eq('id', currentUser.id);
+    setAvatarUploading(false);
+    if (error) {
+      setAvatarError('Impossible de retirer la photo. Réessayez.');
+      return;
+    }
+    onUpdateProfile({ avatarUrl: undefined });
+    triggerToast('Photo de profil retirée.');
   };
 
   const handleSavePersonalInfo = (e: React.FormEvent) => {
@@ -248,7 +291,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleAvatarFileChange}
                 className="sr-only"
                 aria-label="Importer une photo de profil"
@@ -259,19 +302,19 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 size="sm"
                 icon={<Camera className="w-3.5 h-3.5" />}
                 onClick={() => fileInputRef.current?.click()}
+                disabled={avatarUploading}
               >
-                {currentUser.avatarUrl ? 'Changer la photo' : 'Ajouter une photo'}
+                {avatarUploading ? 'Enregistrement…' : currentUser.avatarUrl ? 'Changer la photo' : 'Ajouter une photo'}
               </Button>
+              {avatarError && <p role="alert" className="w-full text-xs text-rose-300">{avatarError}</p>}
               {currentUser.avatarUrl && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   icon={<RotateCcw className="w-3.5 h-3.5" />}
-                  onClick={() => {
-                    onUpdateProfile({ avatarUrl: undefined });
-                    triggerToast('Avatar par initiales restauré.');
-                  }}
+                  onClick={() => void handleRemoveAvatar()}
+                  disabled={avatarUploading}
                 >
                   Initiales
                 </Button>
@@ -532,7 +575,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
       {/* 4. Session et déconnexion */}
       {currentUser.isAnonymous ? (
         <Card title="Protection de votre session">
-          <p className="text-sm text-amber-200 leading-relaxed">Ce compte WhatsApp utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, le compte ne pourra pas être récupéré pour le moment.</p>
+          <p className="text-sm text-amber-200 leading-relaxed">Ce compte utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, contactez l’administration. Un compte sans activité pendant 90 jours est supprimé ; les historiques nécessaires peuvent être conservés sous forme anonymisée.</p>
           <p className="text-xs text-slate-300 mt-3">Votre numéro WhatsApp est enregistré comme coordonnée privée. Sa vérification s’effectue séparément par l’équipe CORIS.</p>
         </Card>
       ) : (

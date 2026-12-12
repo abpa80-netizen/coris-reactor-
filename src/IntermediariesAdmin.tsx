@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, RefreshCw, Save, ShieldAlert, UserRoundCheck, X } from 'lucide-react';
+import { Pencil, Plus, RefreshCw, Save, ShieldAlert, UserRoundCheck, X, Trash2 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 type ModeratorStatus = 'pending' | 'active' | 'suspended';
@@ -39,6 +39,7 @@ export default function IntermediariesAdmin() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -158,6 +159,28 @@ export default function IntermediariesAdmin() {
     await load();
   };
 
+  const removeIntermediary = async (item: Moderator) => {
+    if (!supabase || deletingId) return;
+    const confirmed = window.confirm(`Supprimer définitivement le profil de ${item.display_name} ? Cette action ne supprime pas le compte administrateur.`);
+    if (!confirmed) return;
+    setDeletingId(item.id);
+    setError('');
+    setNotice('');
+    const { error: deleteError } = await supabase.from('intermediaries').delete().eq('id', item.id);
+    setDeletingId(null);
+    if (deleteError) {
+      setError('Suppression impossible : ce profil peut être associé à un dossier de séquestre ou à un historique qui doit être conservé.');
+      return;
+    }
+    setNotice('Profil de l’intermédiaire supprimé.');
+    if (editingId === item.id) {
+      setShowForm(false);
+      setEditingId(null);
+      setForm(EMPTY);
+    }
+    await load();
+  };
+
   const statusLabel = (status: ModeratorStatus) => status === 'active' ? 'Actif' : status === 'suspended' ? 'Suspendu' : 'En attente';
 
   return (
@@ -204,7 +227,7 @@ export default function IntermediariesAdmin() {
                 <p className="mt-1 text-sm text-slate-300">{[item.city, item.country].filter(Boolean).join(', ')} · {item.whatsapp_phone || 'Contact non renseigné'}</p>
                 <p className="mt-1 text-xs text-slate-500">{item.organization_name || 'Indépendant'}{item.covered_countries?.length ? ' · Pays couverts : ' + item.covered_countries.join(', ') : ''}</p>
               </div>
-              <button onClick={() => startEdit(item)} className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm text-slate-200 hover:bg-white/5"><Pencil size={14} />Modifier</button>
+              <div className="flex shrink-0 gap-2"><button onClick={() => startEdit(item)} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm text-slate-200 hover:bg-white/5"><Pencil size={14} />Modifier</button><button onClick={() => void removeIntermediary(item)} disabled={deletingId !== null} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-red-400/30 px-3 text-sm text-red-200 hover:bg-red-500/10 disabled:opacity-50"><Trash2 size={14} />{deletingId === item.id ? 'Suppression…' : 'Supprimer'}</button></div>
             </article>
           ))}</div>
         )}

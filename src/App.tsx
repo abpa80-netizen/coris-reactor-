@@ -14,6 +14,7 @@ import { MenuPage, type AppPreferences, type MenuSubView } from './pages/MenuPag
 import { IntermediariesPage } from './pages/IntermediariesPage';
 import { CorisBotWidget } from './components/bot/CorisBotWidget';
 import { AuthPage } from './components/AuthPage';
+import { PhoneVerificationCard } from './components/PhoneVerificationCard';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { usePushNotifications } from './hooks/usePushNotifications';
 import { cleanupPushOnLogout } from './utils/pushNotifications';
@@ -224,7 +225,7 @@ export default function App() {
 
         const { data, error } = await client
           .from('profiles')
-          .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
+          .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, avatar_url, created_at')
           .eq('id', session.user.id)
           .maybeSingle();
 
@@ -267,7 +268,8 @@ export default function App() {
           country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
           city: data?.city || '',
           role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-          verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+          verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'grandfathered' ? 'grandfathered' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+          avatarUrl: data?.avatar_url || undefined,
           kycLevel: 'Non vérifié (déclaratif)',
           joinedAt: createdAt.toLocaleDateString('fr-FR'),
           completedExchanges: data?.completed_exchanges || 0,
@@ -441,7 +443,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, created_at')
+      .select('id, display_name, country, city, role, completed_exchanges, contact_privacy, avatar_url, created_at')
       .eq('id', session.user.id)
       .maybeSingle();
     if (error) {
@@ -481,7 +483,8 @@ export default function App() {
       country: data?.country || (typeof session.user.user_metadata?.country === 'string' ? session.user.user_metadata.country : ''),
       city: data?.city || '',
       role: data?.role === 'admin' ? 'admin' : data?.role === 'intermediary' ? 'intermediary' : 'member',
-      verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+      verificationStatus: privateContact?.verification_status === 'verified' ? 'verified' : privateContact?.verification_status === 'grandfathered' ? 'grandfathered' : privateContact?.verification_status === 'pending' ? 'pending' : 'unverified',
+          avatarUrl: data?.avatar_url || undefined,
       kycLevel: 'Non vérifié (déclaratif)',
       joinedAt: createdAt.toLocaleDateString('fr-FR'),
       completedExchanges: data?.completed_exchanges || 0,
@@ -1666,6 +1669,22 @@ export default function App() {
         {logoutInProgress
           ? 'Fermeture de votre session CORIS REACTOR…'
           : 'Chargement de votre session CORIS REACTOR…'}
+      </div>
+    );
+  }
+
+  if (currentUser?.verificationStatus === 'pending') {
+    return (
+      <div className="min-h-screen coris-ambient-bg px-4 py-8 text-white">
+        <div className="mx-auto max-w-xl space-y-5">
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E6C776]">CORIS REACTOR</p>
+            <h1 className="mt-2 font-display text-2xl font-bold">Activation de votre compte</h1>
+            <p className="mt-2 text-sm text-slate-300">La validation de votre numéro WhatsApp est nécessaire pour accéder à l’espace membre.</p>
+          </div>
+          <PhoneVerificationCard currentUser={currentUser} onStatusRefresh={handleAuthenticated} />
+          <button type="button" onClick={() => void handleLogout()} className="w-full text-sm text-slate-400 underline">Fermer ma session</button>
+        </div>
       </div>
     );
   }

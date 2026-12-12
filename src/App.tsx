@@ -284,7 +284,7 @@ export default function App() {
       })();
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       // Laisser le callback Auth se terminer avant toute requête Supabase supplémentaire.
       Promise.resolve().then(() => {
         if (active) applySession(session);

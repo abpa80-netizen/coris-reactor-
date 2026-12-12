@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Bell,
-  MessageSquare,
   Headphones,
   Check,
   CheckCheck,
@@ -15,7 +14,6 @@ interface TopBarProps {
   activeModule: ModuleId;
   moduleTitle: string;
   currentUser: UserProfile | null;
-  unreadMessagesCount: number;
   onNavigate: (module: ModuleId) => void;
   onOpenHelp: () => void;
   notifications: NotificationItem[];
@@ -26,7 +24,6 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   moduleTitle,
   currentUser,
-  unreadMessagesCount,
   onNavigate,
   onOpenHelp,
   notifications,
@@ -97,21 +94,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Zone 1 Right: Installer PWA (discret), Messagerie, Notifications, Assistance */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         <PWAInstallButton variant="topbar" />
-        <button
-          type="button"
-          onClick={() => onNavigate('messaging')}
-          aria-label="Messagerie"
-          title="Messagerie"
-          className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#0E2040] border border-[#D4AF37]/45 hover:border-[#2DD4BF] text-[#E6C776] hover:text-[#5EEAD4] flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <MessageSquare className="w-4 h-4" />
-          {unreadMessagesCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#2DD4BF] text-[#061022] text-[9.5px] font-bold tabular-nums flex items-center justify-center">
-              {unreadMessagesCount}
-            </span>
-          )}
-        </button>
-
         <div className="relative">
           <button
             type="button"

@@ -1,2 +1,8 @@
 [functions.offer-whatsapp-contact]
 verify_jwt = false
+
+[functions.request-phone-otp]
+verify_jwt = true
+
+[functions.admin-phone-otp]
+verify_jwt = true

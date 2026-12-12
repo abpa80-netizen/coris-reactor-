@@ -228,6 +228,10 @@ export default function App() {
           .maybeSingle();
 
         if (!active || taskId !== latestSessionTask) return;
+        void client.from('profiles')
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq('id', session.user.id);
+
         if (error) {
           // Une erreur de lecture du profil ne doit pas annuler une session Auth valide.
           console.error('Impossible de charger le profil membre:', error.message);
@@ -1306,6 +1310,7 @@ export default function App() {
         terms: newOffer.terms,
         whatsapp_contact_enabled: newOffer.whatsappContactEnabled === true,
         status: 'active',
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       })
       .select('id, created_at')
       .single();
@@ -1355,7 +1360,7 @@ export default function App() {
     if (target.status !== 'active' && !canReactivateOffer(target, transactions, actorUserId).allowed) return;
     const nextStatus = target.status === 'active' ? 'paused' : 'active';
     const { error } = await supabase.from('offers')
-      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .update({ status: nextStatus, updated_at: new Date().toISOString(), ...(nextStatus === 'active' ? { expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() } : {}) })
       .eq('id', offerId).eq('owner_id', actorUserId);
     if (error) {
       console.error('Modification du statut de l’annonce impossible:', error.message);

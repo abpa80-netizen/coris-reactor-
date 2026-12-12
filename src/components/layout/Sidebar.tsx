@@ -5,7 +5,6 @@ import {
   PlusCircle,
   FileText,
   ArrowLeftRight,
-  MessageSquare,
   Users,
   Heart,
   MoreHorizontal,
@@ -21,7 +20,6 @@ interface SidebarProps {
   onSelectModule: (module: ModuleId) => void;
   onSelectFavorites: () => void;
   currentUser: UserProfile | null;
-  unreadMessagesCount: number;
 }
 
 interface NavItem {
@@ -40,7 +38,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectModule,
   onSelectFavorites,
   currentUser,
-  unreadMessagesCount,
 }) => {
   const groups: { title: string; items: NavItem[] }[] = [
     {
@@ -94,14 +91,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           active: activeModule === 'transactions',
           onClick: () => onSelectModule('transactions'),
         },
-        {
-          id: 'messaging',
-          label: 'Messagerie',
-          icon: <MessageSquare className="w-4 h-4" aria-hidden="true" />,
-          count: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
-          active: activeModule === 'messaging',
-          onClick: () => onSelectModule('messaging'),
-        },
       ],
     },
     {
@@ -124,6 +113,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
   ];
+
+  const visibleGroups = groups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => {
+      if (item.id === 'messaging') return false;
+      if (currentUser) return true;
+      return ['dashboard', 'marketplace'].includes(item.id);
+    }),
+  })).filter((group) => group.items.length > 0);
 
   const initials = currentUser
     ? currentUser.fullName
@@ -152,7 +150,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation groups */}
         <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
-          {groups.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.title}>
               <div className="px-3 mb-2 text-[11px] font-medium tracking-wider text-slate-400">
                 {group.title}

@@ -237,15 +237,14 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
             </div>
           </div>
 
-          {/* Groupe 2 : Cryptomonnaies & Devises externes */}
+          {/* Groupe 2 : Devises externes disponibles */}
           <div className="space-y-2 pt-2.5 border-t border-white/10">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5EEAD4]">
-              Cryptomonnaies &amp; Devises externes
+              Devises externes
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {EXTERNAL_ASSETS_CATALOG.map((item) => {
-                const isCrypto = item.kind === 'crypto';
+              {EXTERNAL_ASSETS_CATALOG.filter((item) => !['USDT', 'USDC', 'EUR', 'USD'].includes(item.code)).map((item) => {
                 const isSelected =
                   (item.code === 'USDT' && value.category === 'USDT') ||
                   (item.code === 'USDC' && value.category === 'USDC') ||
@@ -315,9 +314,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
                       <div className="text-[10px] text-slate-400 leading-tight truncate">
                         {disabled
                           ? 'Déjà choisi'
-                          : isCrypto
-                            ? item.subtitle
-                            : item.subtitle}
+                          : item.subtitle}
                       </div>
                     </div>
 

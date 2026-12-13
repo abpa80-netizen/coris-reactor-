@@ -599,6 +599,11 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                       )}
 
                     <p className="text-xs text-slate-400 max-w-2xl">{offer.terms}</p>
+                    {offer.status === 'paused' && !reactivateCheck.allowed && (
+                      <p className="text-[11px] text-amber-200" role="status">
+                        {reactivateCheck.reason || 'Réactivation temporairement indisponible.'}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">

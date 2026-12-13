@@ -225,14 +225,19 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
   const [selectedIntermediaryId, setSelectedIntermediaryId] = useState('');
-  const availableEscrowIntermediaries = useMemo(
+  const countryIntermediaries = useMemo(
     () => intermediaries.filter((item) =>
-      item.active && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
-      Boolean(item.legalAuthReference?.trim()) &&
       item.isDemo === false &&
       (item.country === country || item.coveredCountries.includes(country))
     ),
     [intermediaries, country]
+  );
+  const availableEscrowIntermediaries = useMemo(
+    () => countryIntermediaries.filter((item) =>
+      item.active && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
+      item.hasLegalAuthReference === true
+    ),
+    [countryIntermediaries]
   );
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -1133,19 +1138,23 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                       <p className="text-xs text-slate-400">Chargement des intermédiaires…</p>
                     ) : availableEscrowIntermediaries.length > 0 ? (
                       <div className="space-y-2">
-                        {availableEscrowIntermediaries.map((item) => (
-                          <label key={item.id} className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/10 bg-[#060E1F]'}`}>
-                            <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 accent-[#2DD4BF]" />
+                        {countryIntermediaries.map((item) => {
+                          const eligible = availableEscrowIntermediaries.some((candidate) => candidate.id === item.id);
+                          const statusLabel = !item.active ? 'Suspendu / inactif' : eligible ? 'Actif · habilitation vérifiée' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'En attente de vérification du justificatif' : 'Actif · habilitation non vérifiée';
+                          return (
+                          <label key={item.id} className={`flex items-start gap-2.5 p-3 rounded-xl border ${eligible ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/10 bg-[#060E1F]'}`}>
+                            <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} disabled={!eligible} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 accent-[#2DD4BF]" />
                             <span className="min-w-0">
                               <span className="block text-sm font-semibold text-white">{item.fullName}</span>
-                              <span className="block text-xs text-slate-300">{item.country} · Habilitation légale vérifiée</span>
+                              <span className="block text-xs text-slate-300">{item.country} · {statusLabel}</span>
                               {item.roleScopeDescription && <span className="block text-xs text-slate-400 mt-1">{item.roleScopeDescription}</span>}
                             </span>
                           </label>
-                        ))}
+                        );
+                        })}
                       </div>
                     ) : (
-                      <p className="text-xs text-amber-200">Aucun intermédiaire légalement habilité et vérifié n’est actuellement disponible dans {country}. Le séquestre ne peut pas être proposé pour cette annonce.</p>
+                      <p className="text-xs text-slate-400">Aucun intermédiaire n’a été ajouté depuis l’administration pour {country}.</p>
                     )}
                   </div>
                   <label className="flex items-start gap-2.5 pt-2 border-t border-[#D4AF37]/25 text-xs text-white cursor-pointer">

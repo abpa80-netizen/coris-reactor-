@@ -179,7 +179,7 @@ export default function App() {
           city: '',
           coveredCountries: row.country ? [row.country] : [],
           active: row.is_active === true,
-          moderatorStatus: row.adminDetails?.[0]?.moderator_status || undefined,
+          moderatorStatus: (Array.isArray(row.adminDetails) ? row.adminDetails[0]?.moderator_status : row.adminDetails?.moderator_status) || undefined,
           legalCustodyAuthorized: row.legal_custody_authorized === true,
           legalAuthorizationVerified: row.legal_authorization_verified === true,
           hasLegalAuthReference: row.legal_auth_reference_present === true,

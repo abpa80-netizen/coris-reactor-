@@ -256,6 +256,7 @@ export interface Intermediary {
   city: string;
   coveredCountries: string[];
   active: boolean;
+  moderatorStatus?: string;
   /** Habilitation légale déclarée (jamais suffisante seule pour activer un séquestre) */
   legalCustodyAuthorized: boolean;
   /** Vérification effective par une source officielle autorisée */

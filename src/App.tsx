@@ -163,7 +163,7 @@ export default function App() {
     void (async () => {
       const { data, error } = await supabase
         .from('intermediaries')
-        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified, legal_auth_reference_present')
+        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified, legal_auth_reference_present, adminDetails:intermediary_admin_details(moderator_status)')
         .order('created_at', { ascending: false })
         .limit(200);
       if (cancelled) return;
@@ -179,6 +179,7 @@ export default function App() {
           city: '',
           coveredCountries: row.country ? [row.country] : [],
           active: row.is_active === true,
+          moderatorStatus: row.adminDetails?.[0]?.moderator_status || undefined,
           legalCustodyAuthorized: row.legal_custody_authorized === true,
           legalAuthorizationVerified: row.legal_authorization_verified === true,
           hasLegalAuthReference: row.legal_auth_reference_present === true,

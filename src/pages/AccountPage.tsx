@@ -218,7 +218,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
       <div>
         <h1 className="font-display text-2xl font-bold text-white">Mon compte</h1>
         <p className="text-sm text-slate-300 mt-1">
-          Mon profil, mes informations personnelles, mon avatar, ma confidentialité et ma session.
+          Gérez vos informations personnelles, votre photo de profil et la sécurité de votre session.
         </p>
       </div>
 
@@ -507,7 +507,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
       {/* Session et déconnexion */}
       {currentUser.isAnonymous ? (
         <Card title="Protection de votre session">
-          <p className="text-sm text-slate-300 leading-relaxed">Votre session est associée à cet appareil. Pour éviter de perdre l’accès à votre compte, conservez les données de navigation et évitez de réinitialiser votre navigateur. En cas de changement ou de perte d’appareil, contactez l’assistance CORIS REACTOR. Les comptes inactifs pendant 90 jours sont désactivés selon les règles de conservation de la plateforme.</p>
+          <p className="text-sm text-slate-300 leading-relaxed">Votre session est associée à cet appareil. Pour éviter de perdre l’accès à votre compte, conservez les données de navigation et évitez de réinitialiser votre navigateur. En cas de changement ou de perte d’appareil, contactez l’assistance CORIS REACTOR. Les comptes sans activité pendant 90 jours sont supprimés. Les informations nécessaires à la traçabilité peuvent être conservées sous forme anonymisée.</p>
         </Card>
       ) : (
       <>

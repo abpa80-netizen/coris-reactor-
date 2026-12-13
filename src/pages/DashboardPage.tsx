@@ -41,54 +41,53 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const activeOffers = offers.filter((o) => o.status === 'active').slice(0, 3);
 
   return (
-    <div className="space-y-3 sm:space-y-5">
+    <div className="space-y-5 sm:space-y-7">
       {/* ZONE 2 — BANNIÈRE PRINCIPALE HORIZONTALE ET COMPACTE */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#2DD4BF]/25 bg-gradient-to-br from-[#0F2650] via-[#0B1C3D] to-[#071126] shadow-xl shadow-black/40">
+      <section className="relative overflow-hidden rounded-[24px] border border-[#D4AF37]/25 bg-gradient-to-br from-[#10264A] via-[#0B1C3D] to-[#071126] shadow-2xl shadow-black/30">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-[#2DD4BF]/15 blur-2xl"
         />
 
-        <div className="relative grid grid-cols-12 items-stretch">
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left copy + Logo + 3 advantages */}
-          <div className="col-span-7 sm:col-span-7 p-3.5 sm:p-6 flex flex-col justify-between gap-2.5 sm:gap-4 z-10">
-            <div className="space-y-1.5 sm:space-y-2.5">
+          <div className="col-span-1 lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-center gap-5 sm:gap-6 z-10">
+            <div className="space-y-4 sm:space-y-5">
               <CorisLogo variant="compact" size="sm" />
 
-              <p className="text-[10.5px] sm:text-xs text-slate-300 leading-snug max-w-md">
-                La solution dédiée à la mise en relation des membres et aux échanges de crédits internes des start-up, notamment Reactor et MLC.
+              <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.15em] text-[#E6C776] leading-relaxed max-w-xl">
+                La plateforme dédiée aux échanges de crédits internes des start-up
               </p>
 
-              <h1 className="font-display text-[15px] sm:text-3xl font-bold tracking-tight text-white leading-[1.18] text-balance">
-                Trouvez des opportunités d’échange et connectez-vous aux membres des écosystèmes de start-up,{' '}
-                <span className="text-[#2DD4BF]">au même endroit</span>
+              <h1 className="max-w-3xl font-display text-[26px] sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.12] text-balance">
+                Connecter les membres. <span className="text-[#5EEAD4]">Faciliter les échanges.</span>
               </h1>
+              <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-slate-200">
+                CORIS REACTOR facilite la mise en relation des membres des écosystèmes de start-up et favorise les opportunités d’échange de crédits internes au sein de leurs communautés.
+              </p>
+              <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
+                Explorez les offres disponibles, identifiez des opportunités et entrez directement en contact avec les membres pour organiser vos échanges dans un cadre simple et structuré.
+              </p>
             </div>
 
-            <div className="flex sm:grid sm:grid-cols-3 items-start sm:items-center justify-between gap-1.5 sm:gap-4 pt-1.5 sm:pt-2.5 border-t border-white/10">
+            <div className="grid grid-cols-3 items-center gap-2 sm:gap-4 pt-4 sm:pt-5 border-t border-white/10">
               <div className="flex items-start sm:items-center gap-1 sm:gap-2 shrink-0">
                 <Handshake className="w-3 h-3 sm:w-4 sm:h-4 text-[#E6C776] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span className="text-[8px] sm:text-xs font-medium text-slate-100 leading-[1.15]">
-                  P2P<br className="sm:hidden" /> direct
-                </span>
+                <span className="text-[10px] sm:text-xs font-medium text-slate-100 leading-snug">Échanges directs</span>
               </div>
               <div className="flex items-start sm:items-center gap-1 sm:gap-2 min-w-0">
                 <Globe className="w-3 h-3 sm:w-4 sm:h-4 text-[#5EEAD4] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span className="text-[8px] sm:text-xs font-medium text-slate-100 leading-[1.15]">
-                  Communauté<br className="sm:hidden" /> active
-                </span>
+                <span className="text-[10px] sm:text-xs font-medium text-slate-100 leading-snug">Réseau de membres</span>
               </div>
               <div className="flex items-start sm:items-center gap-1 sm:gap-2 min-w-0">
                 <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4 text-[#5EEAD4] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span className="text-[8px] sm:text-xs font-medium text-slate-100 leading-[1.15]">
-                  Échanges<br className="sm:hidden" /> coordonnés
-                </span>
+                <span className="text-[10px] sm:text-xs font-medium text-slate-100 leading-snug">Cadre structuré</span>
               </div>
             </div>
           </div>
 
           {/* Right African handshake illustration (horizontal even on smartphone) */}
-          <div className="col-span-5 sm:col-span-5 relative min-h-[156px] sm:min-h-[220px] overflow-hidden">
+          <div className="col-span-1 lg:col-span-5 relative min-h-[180px] sm:min-h-[230px] lg:min-h-[440px] overflow-hidden border-t border-white/10 lg:border-t-0 lg:border-l lg:border-white/10">
             <img
               src={HERO_HANDSHAKE_IMAGE}
               alt="Deux professionnels africains se serrant la main"
@@ -97,7 +96,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#0B1C3D] via-[#0B1C3D]/25 to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-[#071126]/60 via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B1C3D] lg:via-[#0B1C3D]/20 lg:to-transparent"
             />
           </div>
         </div>
@@ -108,36 +107,36 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* ZONE 3 — DEUX GRANDES CARTES PRINCIPALES CÔTE À CÔTE */}
       <section
         aria-label="Modes de transaction principaux"
-        className="grid grid-cols-2 gap-2.5 sm:gap-5 items-stretch"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 items-stretch"
       >
         {/* CARTE 1 : P2P DIRECT */}
         <button
           type="button"
           onClick={() => onExploreWithMode('p2p_direct')}
-          className="group text-left bg-gradient-to-b from-[#0E2142] to-[#081327] border border-[#D4AF37]/45 hover:border-[#2DD4BF]/70 rounded-2xl p-2.5 sm:p-4 shadow-lg shadow-black/30 flex flex-col justify-between gap-2 sm:gap-3 transition-all duration-150 cursor-pointer"
+          className="group text-left bg-gradient-to-br from-[#10264A] to-[#081327] border border-white/10 hover:border-[#2DD4BF]/60 rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/20 flex flex-col justify-between gap-3 sm:gap-4 transition-all duration-200 cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="font-display text-[10.5px] sm:text-lg font-bold tracking-normal sm:tracking-wide text-[#F2D785] whitespace-nowrap">
+            <span className="font-display text-sm sm:text-lg font-bold tracking-wide text-[#F2D785]">
               P2P DIRECT
             </span>
             <ArrowLeftRight className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#2DD4BF] shrink-0" aria-hidden="true" />
           </div>
 
-          <div className="relative h-[82px] sm:h-[155px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
+          <div className="relative h-[130px] sm:h-[190px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
             <img
               src={CARD_P2P_DIRECT_IMAGE}
-              alt="Membres CORIS REACTOR échangeant directement en P2P"
+              alt="Membres échangeant directement dans un cadre de mise en relation"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             />
           </div>
 
           <div className="space-y-1">
-            <p className="text-[10.5px] sm:text-sm text-slate-200 leading-snug line-clamp-2">
-              Échangez directement avec les autres membres, selon les modalités convenues entre vous.
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Entrez en relation avec les membres et convenez directement des modalités de votre échange.
             </p>
-            <div className="text-[10.5px] sm:text-xs font-semibold text-[#2DD4BF]">
-              Explorer les offres →
+            <div className="text-xs sm:text-sm font-semibold text-[#5EEAD4]">
+              Explorer les offres <span aria-hidden="true">→</span>
             </div>
           </div>
         </button>
@@ -146,10 +145,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onExploreWithMode('escrow_optional')}
-          className="group text-left bg-gradient-to-b from-[#0E2142] to-[#081327] border border-[#D4AF37]/45 hover:border-[#D4AF37]/85 rounded-2xl p-2.5 sm:p-4 shadow-lg shadow-black/30 flex flex-col justify-between gap-2 sm:gap-3 transition-all duration-150 cursor-pointer"
+          className="group text-left bg-gradient-to-br from-[#10264A] to-[#081327] border border-[#D4AF37]/30 hover:border-[#D4AF37]/70 rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/20 flex flex-col justify-between gap-3 sm:gap-4 transition-all duration-200 cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="font-display text-[10px] sm:text-lg font-bold tracking-normal sm:tracking-wide text-[#F2D785] whitespace-nowrap">
+            <span className="font-display text-sm sm:text-lg font-bold tracking-wide text-[#F2D785]">
               SÉQUESTRE FACULTATIF
             </span>
             <ShieldCheck className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#D4AF37] shrink-0" aria-hidden="true" />
@@ -158,18 +157,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <div className="relative h-[82px] sm:h-[155px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
             <img
               src={CARD_ESCROW_OPTIONAL_IMAGE}
-              alt="Poignée de main, document signé et bouclier de protection"
+              alt="Accompagnement d’un échange par un intermédiaire habilité"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             />
           </div>
 
           <div className="space-y-1">
-            <p className="text-[10.5px] sm:text-sm text-slate-200 leading-snug line-clamp-2">
-              Via intermédiaire habilité (accord des parties requis)
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Une option recommandée pour les échanges portant sur des montants importants, sous réserve de la disponibilité d’un intermédiaire habilité.
             </p>
-            <div className="text-[10.5px] sm:text-xs font-semibold text-[#F2D785]">
-              Découvrir le séquestre →
+            <div className="text-xs sm:text-sm font-semibold text-[#F2D785]">
+              Découvrir le fonctionnement du séquestre <span aria-hidden="true">→</span>
             </div>
           </div>
         </button>
@@ -182,9 +181,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <Star className="w-4 h-4 text-[#F2D785] fill-[#F2D785] shrink-0" aria-hidden="true" />
             <h2
               id="popular-offers-heading"
-              className="font-display text-[13.5px] sm:text-lg font-bold text-white truncate"
+              className="font-display text-sm sm:text-lg font-bold text-white"
             >
-              Transactions &amp; Offres populaires
+              Offres récemment publiées
             </h2>
           </div>
 

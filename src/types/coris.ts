@@ -150,6 +150,7 @@ export interface Offer {
   country: string;
   paymentMethods: string[];
   transactionMode: TransactionMode;
+  preferredIntermediaryId?: string;
   escrowConsentConfirmed?: boolean;
   escrowOptionalNote?: string;
   terms: string;

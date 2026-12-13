@@ -80,9 +80,6 @@ const inputCls =
 
 export const MenuPage: React.FC<MenuPageProps> = ({
   myOffersCount,
-  activeExchangesCount,
-  favoritesCount,
-  unreadMessagesCount,
   notifications,
   preferredLanguage,
   appPreferences,
@@ -94,7 +91,6 @@ export const MenuPage: React.FC<MenuPageProps> = ({
   onUpdateLanguage,
   onUpdateAppPreferences,
   onNavigate,
-  onOpenFavorites,
   pushState,
   isAuthenticated = false,
 }) => {

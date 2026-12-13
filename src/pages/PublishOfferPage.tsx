@@ -43,10 +43,13 @@ import type {
   TransactionMode,
   UserProfile,
   WantedOption,
+  Intermediary,
 } from '../types/coris';
 
 interface PublishOfferPageProps {
   currentUser: UserProfile | null;
+  intermediaries: Intermediary[];
+  intermediariesLoading?: boolean;
   onCreateOffer: (newOffer: Offer) => Promise<void>;
   onGoToMarketplace: () => void;
   onGoToMyOffers: () => void;
@@ -184,6 +187,8 @@ function getExternalCodeForState(state: LegFormState): string | undefined {
 
 export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   currentUser,
+  intermediaries,
+  intermediariesLoading = false,
   onCreateOffer,
   onGoToMarketplace,
   onGoToMyOffers,
@@ -219,6 +224,16 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     'Échange interne'
   );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
+  const [selectedIntermediaryId, setSelectedIntermediaryId] = useState('');
+  const availableEscrowIntermediaries = useMemo(
+    () => intermediaries.filter((item) =>
+      item.active && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
+      Boolean(item.legalAuthReference?.trim()) &&
+      item.isDemo === false &&
+      (item.country === country || item.coveredCountries.includes(country))
+    ),
+    [intermediaries, country]
+  );
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -249,6 +264,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     setSubmittedOffer(null);
     setErrorMsg('');
     setEscrowMutualConsent(false);
+    setSelectedIntermediaryId('');
   };
 
   const handleSelectAvailableAsset = (patch: Partial<LegFormState>) => {
@@ -452,6 +468,11 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       return;
     }
 
+    if (selectedMode === 'escrow_optional' && !selectedIntermediaryId) {
+      setErrorMsg('Choisissez un intermédiaire légalement habilité parmi les profils disponibles dans votre pays.');
+      return;
+    }
+
     if (selectedMode === 'escrow_optional' && !escrowMutualConsent) {
       setErrorMsg(
         'Pour le séquestre facultatif, vous devez confirmer la règle d’accord explicite des deux membres et d’intervention d’un intermédiaire légalement habilité.'
@@ -480,6 +501,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       country,
       paymentMethods: resolvedTransferMethods,
       transactionMode: selectedMode,
+      preferredIntermediaryId: selectedMode === 'escrow_optional' ? selectedIntermediaryId : undefined,
       escrowConsentConfirmed: false,
       escrowOptionalNote:
         selectedMode === 'escrow_optional'
@@ -1105,6 +1127,27 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     <li>Tant que ces conditions ne sont pas réunies, le séquestre reste en attente et n’est pas activé.</li>
                     <li>CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.</li>
                   </ul>
+                  <div className="space-y-2 pt-3 border-t border-white/10">
+                    <div className="text-xs font-semibold text-white">Choisir un intermédiaire disponible</div>
+                    {intermediariesLoading ? (
+                      <p className="text-xs text-slate-400">Chargement des intermédiaires…</p>
+                    ) : availableEscrowIntermediaries.length > 0 ? (
+                      <div className="space-y-2">
+                        {availableEscrowIntermediaries.map((item) => (
+                          <label key={item.id} className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/10 bg-[#060E1F]'}`}>
+                            <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 accent-[#2DD4BF]" />
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold text-white">{item.fullName}</span>
+                              <span className="block text-xs text-slate-300">{item.country} · Habilitation légale vérifiée</span>
+                              {item.roleScopeDescription && <span className="block text-xs text-slate-400 mt-1">{item.roleScopeDescription}</span>}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-amber-200">Aucun intermédiaire légalement habilité et vérifié n’est actuellement disponible dans {country}. Le séquestre ne peut pas être proposé pour cette annonce.</p>
+                    )}
+                  </div>
                   <label className="flex items-start gap-2.5 pt-2 border-t border-[#D4AF37]/25 text-xs text-white cursor-pointer">
                     <input
                       type="checkbox"
@@ -1122,7 +1165,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           </Card>
 
           <div className="lg:hidden">
-            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={isSubmitting}>
+            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={isSubmitting || (selectedMode === 'escrow_optional' && (!selectedIntermediaryId || availableEscrowIntermediaries.length === 0))}>
               {isSubmitting ? 'ENREGISTREMENT…' : 'PUBLIER MON ANNONCE'}
             </Button>
           </div>

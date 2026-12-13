@@ -106,7 +106,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
   const isKeyDisabled = (key: string) => Boolean(disabledKeys?.has(key));
 
   return (
-    <div className="space-y-2.5" data-asset-selector={idPrefix}>
+    <div className="space-y-1.5" data-asset-selector={idPrefix}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-slate-300">{label}</span>
       </div>
@@ -159,15 +159,15 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
       {isOpen && (
         <div
           id={`${idPrefix}-visual-grid`}
-          className="p-3 sm:p-3.5 rounded-xl bg-[#050C1B] border border-white/15 space-y-3.5"
+          className="p-2 sm:p-3 rounded-xl bg-[#050C1B] border border-white/15 space-y-2.5"
         >
           {/* Groupe 1 : Les 8 partenaires officiels */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#F2D785]">
               <span>Partenaires &amp; actifs écosystème (8)</span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
               {PARTNERS_CATALOG.map((partner) => {
                 const key = `partner:${partner.id}`;
                 const isSelected = activePartner?.id === partner.id;
@@ -193,7 +193,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
                         partnerId: partner.id,
                       });
                     }}
-                    className={`relative p-2 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                    className={`relative p-1.5 sm:p-2 rounded-lg border text-left transition-all flex flex-col justify-between gap-1 ${
                       isSelected
                         ? 'bg-[#102952] border-[#2DD4BF] ring-2 ring-[#2DD4BF]/30 cursor-pointer'
                         : disabled
@@ -298,7 +298,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
                         });
                       }
                     }}
-                    className={`relative p-2 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                    className={`relative p-1.5 sm:p-2 rounded-lg border text-left transition-all flex items-center gap-2 ${
                       isSelected
                         ? 'bg-[#102952] border-[#2DD4BF] ring-2 ring-[#2DD4BF]/30 cursor-pointer'
                         : disabled
@@ -344,7 +344,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
                     fiatCurrency: 'Autre',
                   })
                 }
-                className={`relative p-2 rounded-xl border text-left transition-all flex items-center gap-2.5 cursor-pointer ${
+                className={`relative p-1.5 sm:p-2 rounded-lg border text-left transition-all flex items-center gap-2 cursor-pointer ${
                   value.category === 'Fiat' && value.fiatCurrency === 'Autre'
                     ? 'bg-[#102952] border-[#2DD4BF] ring-2 ring-[#2DD4BF]/30'
                     : 'bg-[#09162E] border-white/12 hover:border-[#2DD4BF]/55 hover:bg-[#0D1F40]'

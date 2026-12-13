@@ -66,6 +66,16 @@ interface EditOptionRow {
   fiatUnit: string;
 }
 
+function formatOfferCreatedAt(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('fr-FR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 function buildEditedWantedOption(row: EditOptionRow): WantedOption {
   const amt = Number(row.amount) || 0;
   if (row.category === 'Reactor') {
@@ -530,7 +540,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                         Réf. {offer.id.toUpperCase()}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="tabular-nums text-slate-400">{offer.createdAt}</span>
+                      <span className="tabular-nums text-slate-400">{formatOfferCreatedAt(offer.createdAt)}</span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
@@ -560,8 +570,9 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                     </div>
 
                     <div className="text-xs text-slate-300">
-                      Moyen de transfert : {offer.paymentMethods.join(' · ')}
-                      {' · '}
+                      {offer.paymentMethods.length > 0 && (
+                        <span>Moyens de transfert : {offer.paymentMethods.join(' · ')} · </span>
+                      )}
                       Demandes en attente :{' '}
                       <strong className="text-white">{pendingCount}</strong>
                       {offerRequests.length > 0 && (

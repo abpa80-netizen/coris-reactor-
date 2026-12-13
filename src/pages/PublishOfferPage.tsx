@@ -218,9 +218,6 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   const [exchangeType, setExchangeType] = useState<'Échange interne' | 'Échange externe'>(
     'Échange interne'
   );
-  const [additionalInfo, setAdditionalInfo] = useState(
-    'Échange coordonné directement entre membres. Merci d’indiquer l’option qui vous intéresse.'
-  );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -497,8 +494,9 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           ? 'Séquestre facultatif en attente : nécessite le consentement explicite des deux parties et un intermédiaire légalement habilité dans le pays concerné.'
           : undefined,
       terms:
-        additionalInfo.trim() ||
-        'Mise en relation entre membres pour faciliter l’échange de crédits internes. Les transferts sont réalisés directement par les participants.',
+        exchangeType === 'Échange interne'
+          ? 'Échange de crédits internes organisé directement entre les membres.'
+          : 'Échange externe organisé directement entre les membres, selon les modalités convenues entre eux.',
       contactDisplay,
       whatsappContactEnabled: true,
       status: 'active',
@@ -973,7 +971,10 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                             curr === opt.id ? null : opt.id
                           )
                         }
-                        onSelect={(patch) => handleUpdateWantedOption(opt.id, patch)}
+                        onSelect={(patch) => {
+                          handleUpdateWantedOption(opt.id, patch);
+                          setOpenWantedPickerId(null);
+                        }}
                         disabledKeys={otherKeys}
                         accentTone="gold"
                       />
@@ -1142,24 +1143,6 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 </select>
               </div>
 
-              {exchangeType === 'Échange externe' && (
-                <div>
-                  <label htmlFor="offer-additional-info"
-                  className="block text-xs font-medium text-slate-300 mb-1.5"
-                >
-                  Informations complémentaires
-                </label>
-                <textarea
-                  id="offer-additional-info"
-                  rows={3}
-                  value={additionalInfo}
-                  onChange={(e) => setAdditionalInfo(e.target.value)}
-                  placeholder="Précisez les modalités de l’échange externe..."
-                  className="w-full p-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
-                />
-                </div>
-              )}
-
               {/* Coordonnées de contact selon confidentialité du compte */}
               <div className="p-3.5 rounded-xl bg-[#060E1F]/90 border border-white/10 flex items-start gap-3">
                 <Lock className="w-4 h-4 text-[#E6C776] shrink-0 mt-0.5" aria-hidden="true" />
@@ -1313,12 +1296,8 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
               </div>
 
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-slate-400 shrink-0">Moyen de transfert :</dt>
-                <dd className="font-medium text-slate-200 text-right">
-                  {resolvedTransferMethods.length > 0
-                    ? resolvedTransferMethods.join(' · ')
-                    : 'À préciser'}
-                </dd>
+                <dt className="text-slate-400 shrink-0">Type d’échange :</dt>
+                <dd className="font-medium text-slate-200 text-right">{exchangeType}</dd>
               </div>
 
               <div className="flex items-start justify-between gap-3">
@@ -1326,12 +1305,6 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 <dd className="font-medium text-[#5EEAD4] text-right">{contactDisplay}</dd>
               </div>
 
-              <div className="pt-2 border-t border-white/10">
-                <dt className="text-slate-400 mb-1">Informations complémentaires :</dt>
-                <dd className="text-slate-200 leading-relaxed">
-                  {additionalInfo.trim() || 'Aucune précision complémentaire.'}
-                </dd>
-              </div>
             </dl>
 
             <div className="pt-2">

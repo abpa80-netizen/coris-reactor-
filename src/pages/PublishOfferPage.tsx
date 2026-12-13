@@ -132,7 +132,7 @@ function buildAssetLeg(state: LegFormState): OfferAssetLeg {
       amount: numericAmount,
       unit: 'USDT',
       network: state.network,
-      displayLabel: `USDT (${state.network})`,
+      displayLabel: 'USDT',
     };
   }
 
@@ -143,7 +143,7 @@ function buildAssetLeg(state: LegFormState): OfferAssetLeg {
       amount: numericAmount,
       unit: 'USDC',
       network: 'BEP20',
-      displayLabel: 'USDC (BEP20)',
+      displayLabel: 'USDC',
     };
   }
 
@@ -819,32 +819,15 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     htmlFor="available-unit"
                     className="block text-xs font-medium text-slate-300 mb-1.5"
                   >
-                    {availableLeg.category === 'USDT' || availableLeg.category === 'USDC'
-                      ? 'Réseau crypto'
-                      : 'Unité ou symbole'}
+                    Unité ou symbole
                   </label>
 
-                  {availableLeg.category === 'USDT' ? (
-                    <select
-                      id="available-unit"
-                      value={availableLeg.network}
-                      onChange={(e) =>
-                        setAvailableLeg((prev) => ({
-                          ...prev,
-                          network: e.target.value as CryptoNetwork,
-                        }))
-                      }
-                      className={inputCls}
-                    >
-                      <option value="TRC20">TRC20</option>
-                      <option value="BEP20">BEP20</option>
-                    </select>
-                  ) : availableLeg.category === 'USDC' ? (
+                  {availableLeg.category === 'USDT' || availableLeg.category === 'USDC' ? (
                     <input
                       id="available-unit"
                       type="text"
                       readOnly
-                      value="BEP20 uniquement"
+                      value={availableLeg.category}
                       className={`${inputCls} text-[#5EEAD4] font-medium bg-[#08152B]`}
                     />
                   ) : availableLeg.category === 'Fiat' &&

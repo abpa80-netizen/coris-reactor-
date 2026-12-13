@@ -146,6 +146,16 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     (req) => req.status === 'pending'
   );
 
+  const [historyFilter, setHistoryFilter] = useState<'active' | 'paused' | 'closed' | 'expired'>('active');
+  const nowMs = Date.now();
+  const offersByHistory = {
+    active: myOffers.filter((offer) => offer.status === 'active' && !isOfferExpired(offer, nowMs)),
+    paused: myOffers.filter((offer) => offer.status === 'paused' && !isOfferExpired(offer, nowMs)),
+    closed: myOffers.filter((offer) => offer.status === 'closed'),
+    expired: myOffers.filter((offer) => offer.status !== 'closed' && isOfferExpired(offer, nowMs)),
+  };
+  const visibleOffers = offersByHistory[historyFilter];
+
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
   const [editAvailableAmount, setEditAvailableAmount] = useState('');
   const [editOptions, setEditOptions] = useState<EditOptionRow[]>([]);
@@ -274,9 +284,9 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Mes offres</h1>
+          <h1 className="font-display text-2xl font-bold text-white">Mes offres et annonces</h1>
           <p className="text-sm text-slate-300 mt-1">
-            Gérez vos annonces publiées et répondez aux demandes d’échange reçues.
+            Consultez et gérez vos annonces ainsi que leur historique.
           </p>
         </div>
         <Button
@@ -434,8 +444,8 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
 
       {normalizedUserId && myOffers.length === 0 ? (
         <EmptyState
-          title="Vous n’avez aucune annonce publiée"
-          description="Présentez les crédits internes que vous souhaitez échanger et précisez les possibilités que vous recherchez en contrepartie."
+          title="Vous n’avez encore aucune annonce"
+          description="Vos annonces actives, suspendues, retirées ou expirées apparaîtront ici."
           action={
             <Button variant="primary" onClick={onNavigatePublish}>
               Publier une annonce
@@ -444,8 +454,42 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
         />
       ) : normalizedUserId ? (
         <div className="space-y-4">
-          {myOffers.map((offer) => {
-            const statusMeta = getOfferStatusMeta(offer.status);
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist" aria-label="Historique des annonces">
+            {([
+              ['active', 'Actives'],
+              ['paused', 'Suspendues'],
+              ['closed', 'Retirées'],
+              ['expired', 'Expirées'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={historyFilter === key}
+                onClick={() => setHistoryFilter(key)}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${historyFilter === key ? 'bg-[#123047] border-[#5EEAD4]/60 text-[#5EEAD4]' : 'bg-[#060E1F] border-white/10 text-slate-300 hover:border-white/25'}`}
+              >
+                {label} <span className="ml-1 tabular-nums">({offersByHistory[key].length})</span>
+              </button>
+            ))}
+          </div>
+          {visibleOffers.length === 0 ? (
+            <EmptyState
+              title={`Aucune annonce ${historyFilter === 'active' ? 'active' : historyFilter === 'paused' ? 'suspendue' : historyFilter === 'closed' ? 'retirée' : 'expirée'}`}
+              description="Les annonces correspondant à cette catégorie apparaîtront ici."
+              action={historyFilter === 'active' ? (
+                <Button variant="primary" onClick={onNavigatePublish}>Publier une annonce</Button>
+              ) : undefined}
+            />
+          ) : (
+          <div className="space-y-4">
+          {visibleOffers.map((offer) => {
+            const isExpired = isOfferExpired(offer, nowMs);
+            const statusMeta = isExpired
+              ? { label: 'Expirée', tone: 'neutral' as const }
+              : offer.status === 'closed'
+                ? { label: 'Retirée', tone: 'neutral' as const }
+                : getOfferStatusMeta(offer.status);
             const offerRequests = receivedRequests.filter(
               (r) => r.offerId === offer.id
             );
@@ -547,7 +591,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button
+                    {!isExpired && offer.status !== 'closed' && <Button
                       variant="secondary"
                       size="sm"
                       disabled={!updateCheck.allowed}
@@ -556,8 +600,8 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                       onClick={() => openEdit(offer)}
                     >
                       Modifier
-                    </Button>
-                    <Button
+                    </Button>}
+                    {!isExpired && offer.status !== 'closed' && <Button
                       variant="secondary"
                       size="sm"
                       disabled={
@@ -573,8 +617,8 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                       onClick={() => onToggleOfferStatus(offer.id)}
                     >
                       {offer.status === 'active' ? 'Suspendre' : 'Réactiver'}
-                    </Button>
-                    <Button
+                    </Button>}
+                    {offer.status !== 'closed' && <Button
                       variant="ghost"
                       size="sm"
                       disabled={!deleteCheck.allowed}
@@ -583,12 +627,14 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                       className="text-red-300 hover:bg-red-500/15 hover:text-red-200"
                     >
                       Retirer
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
               </Card>
             );
           })}
+          </div>
+          )}
         </div>
       ) : null}
 

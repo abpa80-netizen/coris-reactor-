@@ -163,7 +163,7 @@ export default function App() {
     void (async () => {
       const { data, error } = await supabase
         .from('intermediaries')
-        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified, legal_auth_reference')
+        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified, legal_auth_reference_present')
         .order('created_at', { ascending: false })
         .limit(200);
       if (cancelled) return;
@@ -181,7 +181,7 @@ export default function App() {
           active: row.is_active === true,
           legalCustodyAuthorized: row.legal_custody_authorized === true,
           legalAuthorizationVerified: row.legal_authorization_verified === true,
-          legalAuthReference: row.legal_auth_reference || undefined,
+          hasLegalAuthReference: row.legal_auth_reference_present === true,
           roleScopeDescription: row.description || 'Modérateur de coordination CORIS REACTOR.',
           languages: [],
           completedCoordinations: 0,

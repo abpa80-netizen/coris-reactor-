@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     if (contactError) throw contactError;
 
     const phone = String(contact?.phone || '').trim();
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    if (contact?.whatsapp_contact_consent !== true || !/^\+[1-9]\d{7,14}$/.test(phone)) {
       return json({ error: 'Le contact WhatsApp de cet annonceur n’est pas disponible.' }, 404);
     }
 

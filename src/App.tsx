@@ -111,6 +111,7 @@ function mapDatabaseOffer(row: any): Offer {
     assetType: available.assetType, assetLabel: formatNumber(available.amount) + ' ' + available.displayLabel,
     available, wantedOptions, country: row.country, paymentMethods: (row.transferMethods || []).map((method: any) => method.method_name).filter(Boolean),
     transactionMode: row.mode === 'optional_escrow' ? 'escrow_optional' : 'p2p_direct',
+    preferredIntermediaryId: row.preferred_intermediary_id || undefined,
     terms: row.terms || row.description || '', contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
     whatsappContactEnabled: row.whatsapp_contact_enabled === true,
     status: row.status === 'active' ? 'active' : row.status === 'paused' ? 'paused' : 'closed',
@@ -122,7 +123,7 @@ function mapDatabaseOffer(row: any): Offer {
 const IS_DEV = Boolean(import.meta.env?.DEV);
 
 const OFFER_SELECT_COLUMNS =
-  'id, owner_id, available_amount, country, city, mode, description, terms, status, whatsapp_contact_enabled, created_at, expires_at, ' +
+  'id, owner_id, available_amount, country, city, mode, description, terms, status, whatsapp_contact_enabled, preferred_intermediary_id, created_at, expires_at, ' +
   'available:assets!offers_available_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)), ' +
   'wantedOptions:offer_wanted_options!offer_wanted_options_offer_id_fkey(id, wanted_amount, asset:assets!offer_wanted_options_wanted_asset_fkey(id, partner_id, symbol, name, asset_type, category, network, partner:partners!assets_partner_id_fkey(name)))';
 
@@ -162,7 +163,7 @@ export default function App() {
     void (async () => {
       const { data, error } = await supabase
         .from('intermediaries')
-        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified')
+        .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified, legal_auth_reference')
         .order('created_at', { ascending: false })
         .limit(200);
       if (cancelled) return;
@@ -180,6 +181,7 @@ export default function App() {
           active: row.is_active === true,
           legalCustodyAuthorized: row.legal_custody_authorized === true,
           legalAuthorizationVerified: row.legal_authorization_verified === true,
+          legalAuthReference: row.legal_auth_reference || undefined,
           roleScopeDescription: row.description || 'Modérateur de coordination CORIS REACTOR.',
           languages: [],
           completedCoordinations: 0,
@@ -1404,6 +1406,7 @@ export default function App() {
         country: newOffer.country,
         city: currentUser.city || null,
         mode: newOffer.transactionMode === 'escrow_optional' ? 'optional_escrow' : 'direct',
+        preferred_intermediary_id: newOffer.preferredIntermediaryId || null,
         description: newOffer.terms,
         terms: newOffer.terms,
         whatsapp_contact_enabled: true,
@@ -1844,6 +1847,8 @@ export default function App() {
           {activeModule === 'publish' && (
             <PublishOfferPage
               currentUser={currentUser}
+              intermediaries={intermediaries}
+              intermediariesLoading={intermediariesLoading}
               onCreateOffer={handleCreateOffer}
               onGoToMarketplace={() => handleNavigateModule('marketplace')}
               onGoToMyOffers={() => handleNavigateModule('my-offers')}

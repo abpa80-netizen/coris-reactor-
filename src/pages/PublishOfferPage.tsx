@@ -234,7 +234,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   );
   const availableEscrowIntermediaries = useMemo(
     () => countryIntermediaries.filter((item) =>
-      item.active && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
+      item.active && item.moderatorStatus !== 'pending' && item.moderatorStatus !== 'suspended' && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
       item.hasLegalAuthReference === true
     ),
     [countryIntermediaries]
@@ -1140,7 +1140,8 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                       <div className="space-y-2">
                         {countryIntermediaries.map((item) => {
                           const eligible = availableEscrowIntermediaries.some((candidate) => candidate.id === item.id);
-                          const statusLabel = !item.active ? 'Suspendu / inactif' : eligible ? 'Actif · habilitation vérifiée' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'En attente de vérification du justificatif' : 'Actif · habilitation non vérifiée';
+                          const adminStatus = item.moderatorStatus === 'active' ? 'Actif' : item.moderatorStatus === 'pending' ? 'En attente' : item.moderatorStatus === 'suspended' ? 'Suspendu' : item.active ? 'Actif' : 'Inactif';
+                          const statusLabel = `${adminStatus} · ${eligible ? 'habilitation vérifiée' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'justificatif à vérifier' : 'habilitation non vérifiée'}`;
                           return (
                           <label key={item.id} className={`flex items-start gap-2.5 p-3 rounded-xl border ${eligible ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/10 bg-[#060E1F]'}`}>
                             <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} disabled={!eligible} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 accent-[#2DD4BF]" />

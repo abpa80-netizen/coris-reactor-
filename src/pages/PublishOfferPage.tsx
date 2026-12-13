@@ -276,6 +276,22 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     const usedKeys = new Set(wantedForms.map((w) => getSelectionIdentityKey(w)));
 
     const candidateList: Array<Omit<WantedLegFormState, 'id'>> = [
+      {
+        category: 'USDT',
+        partnerId: undefined,
+        amount: '15',
+        network: 'TRC20',
+        fiatCurrency: 'XOF',
+        customFiat: '',
+      },
+      {
+        category: 'USDC',
+        partnerId: undefined,
+        amount: '15',
+        network: 'BEP20',
+        fiatCurrency: 'XOF',
+        customFiat: '',
+      },
       ...PARTNERS_CATALOG.map((p) => ({
         category: (p.id === 'partner-reactor'
           ? 'Reactor'
@@ -984,55 +1000,15 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                             htmlFor={`wanted-unit-${idx}`}
                             className="block text-xs font-medium text-slate-300 mb-1.5"
                           >
-                            {opt.category === 'USDT' || opt.category === 'USDC'
-                              ? 'Réseau crypto'
-                              : 'Unité ou symbole'}
+                            {'Unité ou symbole'}
                           </label>
 
-                          {opt.category === 'USDT' ? (
-                            <select
-                              id={`wanted-unit-${idx}`}
-                              value={opt.network}
-                              onChange={(e) =>
-                                handleUpdateWantedOption(opt.id, {
-                                  network: e.target.value as CryptoNetwork,
-                                })
-                              }
-                              className={inputCls}
-                            >
-                              <option
-                                value="TRC20"
-                                disabled={
-                                  opt.network !== 'TRC20' &&
-                                  otherKeys.has('crypto:USDT:TRC20')
-                                }
-                              >
-                                TRC20
-                                {opt.network !== 'TRC20' &&
-                                otherKeys.has('crypto:USDT:TRC20')
-                                  ? ' (déjà choisi)'
-                                  : ''}
-                              </option>
-                              <option
-                                value="BEP20"
-                                disabled={
-                                  opt.network !== 'BEP20' &&
-                                  otherKeys.has('crypto:USDT:BEP20')
-                                }
-                              >
-                                BEP20
-                                {opt.network !== 'BEP20' &&
-                                otherKeys.has('crypto:USDT:BEP20')
-                                  ? ' (déjà choisi)'
-                                  : ''}
-                              </option>
-                            </select>
-                          ) : opt.category === 'USDC' ? (
+                          {opt.category === 'USDT' || opt.category === 'USDC' ? (
                             <input
                               id={`wanted-unit-${idx}`}
                               type="text"
                               readOnly
-                              value="BEP20 uniquement"
+                              value={opt.category}
                               className={`${inputCls} text-[#F2D785] font-medium bg-[#08152B]`}
                             />
                           ) : opt.category === 'Fiat' && opt.fiatCurrency === 'Autre' ? (

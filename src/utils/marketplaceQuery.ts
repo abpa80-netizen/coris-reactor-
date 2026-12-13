@@ -330,17 +330,10 @@ export function formatCompletedExchangesLabel(count: number): string {
  */
 export function resolveAccessibleContactDisplay(
   offer: Offer,
-  members: PublicMemberSummary[] = [],
+  _members: PublicMemberSummary[] = [],
   _viewer?: Pick<PublicMemberSummary, 'id' | 'handle'>
 ): string {
-  const author = members.find(
-    (m) =>
-      m.id === offer.ownerId ||
-      m.id === offer.authorId ||
-      m.fullName === offer.authorName
-  );
-  if (author?.contactPrivacy === 'internal_only') {
-    return `Messagerie interne CORIS (${author.handle}) · Coordonnées privées non partagées`;
-  }
-  return PROTECTED_OFFER_CONTACT_DISPLAY;
+  return offer.whatsappContactEnabled
+    ? 'Contact WhatsApp autorisé pour cette annonce · Numéro privé'
+    : 'Contact WhatsApp non autorisé pour cette annonce';
 }

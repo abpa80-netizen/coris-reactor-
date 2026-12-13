@@ -262,7 +262,7 @@ export interface Intermediary {
   legalAuthorizationVerified: boolean;
   /** Distingue explicitement une déclaration de démonstration d'une vérification officielle */
   legalAuthorizationSource?: LegalAuthorizationSource;
-  legalAuthReference?: string;
+  hasLegalAuthReference?: boolean;
   roleScopeDescription: string;
   languages: string[];
   completedCoordinations: number;

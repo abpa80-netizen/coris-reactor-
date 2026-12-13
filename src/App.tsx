@@ -1455,16 +1455,33 @@ export default function App() {
     if (!supabase || !actorUserId) return;
     const target = offers.find((o) => o.id === offerId) || myOwnedOffers.find((o) => o.id === offerId);
     if (!target || !isOfferOwnedByUser(target, actorUserId)) return;
-    if (target.status !== 'active' && !canReactivateOffer(target, transactions, actorUserId).allowed) return;
+    if (target.status !== 'active') {
+      const reactivation = canReactivateOffer(target, transactions, actorUserId);
+      if (!reactivation.allowed) {
+        console.warn('Réactivation refusée:', reactivation.reason);
+        window.alert(reactivation.reason || 'Cette annonce ne peut pas être réactivée pour le moment.');
+        return;
+      }
+    }
     const nextStatus = target.status === 'active' ? 'paused' : 'active';
-    const { error } = await supabase.from('offers')
-      .update({ status: nextStatus, updated_at: new Date().toISOString(), ...(nextStatus === 'active' ? { expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() } : {}) })
-      .eq('id', offerId).eq('owner_id', actorUserId);
-    if (error) {
-      console.error('Modification du statut de l’annonce impossible:', error.message);
+    const { data: updatedRows, error } = await supabase.from('offers')
+      .update({
+        status: nextStatus,
+        updated_at: new Date().toISOString(),
+        ...(nextStatus === 'active'
+          ? { expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() }
+          : {}),
+      })
+      .eq('id', offerId)
+      .eq('owner_id', actorUserId)
+      .select('id, status');
+    if (error || !updatedRows?.length) {
+      const message = error?.message || 'Aucune annonce correspondante n’a été mise à jour. Vérifiez votre session et vos droits.';
+      console.error('Modification du statut de l’annonce impossible:', message);
+      window.alert('Impossible de modifier cette annonce : ' + message);
       return;
     }
-    await reloadMarketplaceOffers();
+    await Promise.all([reloadMarketplaceOffers(), loadMyOwnedOffers()]);
   };
 
   const handleUpdateOffer = async (offerId: string, patch: Partial<Offer>) => {

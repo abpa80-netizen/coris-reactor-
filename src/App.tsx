@@ -109,7 +109,7 @@ function mapDatabaseOffer(row: any): Offer {
     authorName: owner.display_name || 'Membre CORIS', authorCountry: owner.country || row.country,
     authorVerified: false, authorCompletedCount: Number(owner.completed_exchanges) || 0,
     assetType: available.assetType, assetLabel: formatNumber(available.amount) + ' ' + available.displayLabel,
-    available, wantedOptions, country: row.country, paymentMethods: [],
+    available, wantedOptions, country: row.country, paymentMethods: (row.transferMethods || []).map((method: any) => method.method_name).filter(Boolean),
     transactionMode: row.mode === 'optional_escrow' ? 'escrow_optional' : 'p2p_direct',
     terms: row.terms || row.description || '', contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
     whatsappContactEnabled: row.whatsapp_contact_enabled === true,
@@ -139,6 +139,7 @@ export default function App() {
   // Aucune donnée fictive n'est injectée dans les espaces membres.
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [myOwnedOffers, setMyOwnedOffers] = useState<Offer[]>([]);
   const [offersLoading, setOffersLoading] = useState(true);
   const [offersLoadError, setOffersLoadError] = useState('');
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequest[]>([]);
@@ -552,6 +553,68 @@ export default function App() {
 
   const offersRef = useRef<Offer[]>(offers);
   offersRef.current = offers;
+
+  // Charge toutes les annonces du membre indépendamment des filtres du marché public.
+  const myOffersLoadSeqRef = useRef(0);
+  const loadMyOwnedOffers = useCallback(async () => {
+    const targetUserId = actorUserIdRef.current;
+    if (!supabase || !targetUserId) {
+      setMyOwnedOffers([]);
+      return;
+    }
+    const seq = ++myOffersLoadSeqRef.current;
+    const { data, error } = await supabase
+      .from('offers')
+      .select(OFFER_SELECT_COLUMNS)
+      .eq('owner_id', targetUserId)
+      .order('created_at', { ascending: false });
+    if (seq !== myOffersLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
+    if (error) {
+      console.error('Chargement de l’historique personnel impossible:', error.message);
+      return;
+    }
+    const rows = data || [];
+    const offerIds = rows.map((row: any) => row.id);
+    let transferMethods: any[] = [];
+    if (offerIds.length > 0) {
+      const { data: methodRows, error: methodsError } = await supabase
+        .from('offer_transfer_methods')
+        .select('offer_id, method_name')
+        .in('offer_id', offerIds);
+      if (seq !== myOffersLoadSeqRef.current || actorUserIdRef.current !== targetUserId) return;
+      if (methodsError) {
+        console.warn('Moyens de transfert des annonces indisponibles:', methodsError.message);
+      } else {
+        transferMethods = methodRows || [];
+      }
+    }
+    const methodsByOffer = new Map<string, string[]>();
+    for (const method of transferMethods) {
+      const existing = methodsByOffer.get(method.offer_id) || [];
+      existing.push(method.method_name);
+      methodsByOffer.set(method.offer_id, existing);
+    }
+    const member = currentUserRef.current;
+    setMyOwnedOffers(rows.map((row: any) => mapDatabaseOffer({
+      ...row,
+      owner: {
+        display_name: member?.fullName || 'Vous',
+        country: member?.country || row.country,
+        completed_exchanges: member?.completedExchanges || 0,
+      },
+      transferMethods: (methodsByOffer.get(row.id) || []).map((method_name) => ({ method_name })),
+    })));
+  }, []);
+
+  useEffect(() => {
+    void loadMyOwnedOffers();
+  }, [actorUserId, loadMyOwnedOffers]);
+
+  const memberOffers = useMemo(() => {
+    const merged = new Map(offers.map((offer) => [offer.id, offer]));
+    for (const offer of myOwnedOffers) merged.set(offer.id, offer);
+    return Array.from(merged.values());
+  }, [offers, myOwnedOffers]);
 
   const requestsLoadSeqRef = useRef(0);
   const conversationsLoadSeqRef = useRef(0);
@@ -1385,12 +1448,12 @@ export default function App() {
       isDemo: false,
     };
     setOffers((prev) => [persistedOffer, ...prev]);
-    await reloadMarketplaceOffers();
+    await Promise.all([reloadMarketplaceOffers(), loadMyOwnedOffers()]);
   };
 
   const handleToggleOfferStatus = async (offerId: string) => {
     if (!supabase || !actorUserId) return;
-    const target = offers.find((o) => o.id === offerId);
+    const target = offers.find((o) => o.id === offerId) || myOwnedOffers.find((o) => o.id === offerId);
     if (!target || !isOfferOwnedByUser(target, actorUserId)) return;
     if (target.status !== 'active' && !canReactivateOffer(target, transactions, actorUserId).allowed) return;
     const nextStatus = target.status === 'active' ? 'paused' : 'active';
@@ -1406,7 +1469,7 @@ export default function App() {
 
   const handleUpdateOffer = async (offerId: string, patch: Partial<Offer>) => {
     if (!supabase || !actorUserId) return;
-    const target = offers.find((o) => o.id === offerId);
+    const target = offers.find((o) => o.id === offerId) || myOwnedOffers.find((o) => o.id === offerId);
     if (!target || !canUpdateOffer(target, transactions, actorUserId).allowed) return;
 
     const { data: assets, error: assetsError } = await supabase
@@ -1491,9 +1554,10 @@ export default function App() {
 
   const handleDeleteOffer = async (offerId: string) => {
     if (!supabase || !actorUserId) return;
-    const target = offers.find((o) => o.id === offerId);
+    const target = offers.find((o) => o.id === offerId) || myOwnedOffers.find((o) => o.id === offerId);
     if (!target || !canDeleteOffer(target, transactions, actorUserId).allowed) return;
-    const { error } = await supabase.from('offers').delete()
+    const { error } = await supabase.from('offers')
+      .update({ status: 'closed', updated_at: new Date().toISOString() })
       .eq('id', offerId).eq('owner_id', actorUserId);
     if (error) {
       console.error('Suppression de l’annonce impossible:', error.message);
@@ -1772,7 +1836,7 @@ export default function App() {
 
           {activeModule === 'my-offers' && (
             <MyOffersPage
-              offers={offers}
+              offers={memberOffers}
               exchangeRequests={actorUserId ? exchangeRequests : []}
               transactions={visibleTransactions}
               currentUserId={actorUserId || ''}

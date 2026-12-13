@@ -113,7 +113,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onExploreWithMode('p2p_direct')}
-          className="group text-left bg-gradient-to-br from-[#10264A] to-[#081327] border border-white/10 hover:border-[#2DD4BF]/60 rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/20 flex flex-col justify-between gap-3 sm:gap-4 transition-all duration-200 cursor-pointer"
+          className="group text-left bg-gradient-to-br from-[#10264A] to-[#081327] border border-white/10 hover:border-[#2DD4BF]/60 rounded-2xl p-3 sm:p-5 shadow-lg shadow-black/20 flex flex-col justify-between gap-2 sm:gap-4 transition-all duration-200 cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1">
             <span className="font-display text-sm sm:text-lg font-bold tracking-wide text-[#F2D785]">
@@ -122,7 +122,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ArrowLeftRight className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#2DD4BF] shrink-0" aria-hidden="true" />
           </div>
 
-          <div className="relative h-[130px] sm:h-[190px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
+          <div className="relative h-[76px] sm:h-[190px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
             <img
               src={CARD_P2P_DIRECT_IMAGE}
               alt="Membres échangeant directement dans un cadre de mise en relation"
@@ -132,10 +132,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           <div className="space-y-1">
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            <p className="text-[11px] sm:text-sm text-slate-200 leading-snug sm:leading-relaxed line-clamp-2">
               Entrez en relation avec les membres et convenez directement des modalités de votre échange.
             </p>
-            <div className="text-xs sm:text-sm font-semibold text-[#5EEAD4]">
+            <div className="text-[11px] sm:text-sm font-semibold text-[#5EEAD4]">
               Explorer les offres <span aria-hidden="true">→</span>
             </div>
           </div>

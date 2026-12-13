@@ -10,6 +10,7 @@ import {
   X,
   ArrowRight,
   Lock,
+  Loader2,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -46,7 +47,7 @@ interface MyOffersPageProps {
   exchangeRequests?: ExchangeRequest[];
   transactions?: Transaction[];
   currentUserId: string;
-  onToggleOfferStatus: (offerId: string) => void;
+  onToggleOfferStatus: (offerId: string) => Promise<void> | void;
   onUpdateOffer: (offerId: string, patch: Partial<Offer>) => void;
   onDeleteOffer: (offerId: string) => void;
   onAcceptRequest?: (
@@ -156,6 +157,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     (req) => req.status === 'pending'
   );
 
+  const [togglingOfferId, setTogglingOfferId] = useState<string | null>(null);
   const [historyFilter, setHistoryFilter] = useState<'active' | 'paused' | 'closed' | 'expired'>('active');
   const nowMs = Date.now();
   const offersByHistory = {
@@ -176,6 +178,23 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     text: string;
     txId?: string;
   } | null>(null);
+
+  const handleToggleStatus = async (offerId: string) => {
+    if (togglingOfferId) return;
+    setTogglingOfferId(offerId);
+    setActionMessage(null);
+    try {
+      await onToggleOfferStatus(offerId);
+      setActionMessage({ type: 'success', text: 'Statut de l’annonce mis à jour.' });
+    } catch (error) {
+      setActionMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'La modification du statut a échoué.',
+      });
+    } finally {
+      setTogglingOfferId(null);
+    }
+  };
 
   const openEdit = (offer: Offer) => {
     const updateCheck = canUpdateOffer(offer, transactions, normalizedUserId);
@@ -621,18 +640,23 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                       variant="secondary"
                       size="sm"
                       disabled={
-                        offer.status !== 'active' && !reactivateCheck.allowed
+                        (offer.status !== 'active' && !reactivateCheck.allowed) ||
+                        togglingOfferId !== null
                       }
                       icon={
-                        offer.status === 'active' ? (
+                        togglingOfferId === offer.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : offer.status === 'active' ? (
                           <PauseCircle className="w-3.5 h-3.5" />
                         ) : (
                           <PlayCircle className="w-3.5 h-3.5" />
                         )
                       }
-                      onClick={() => onToggleOfferStatus(offer.id)}
+                      onClick={() => handleToggleStatus(offer.id)}
                     >
-                      {offer.status === 'active' ? 'Suspendre' : 'Réactiver'}
+                      {togglingOfferId === offer.id
+                        ? 'Traitement…'
+                        : offer.status === 'active' ? 'Suspendre' : 'Réactiver'}
                     </Button>}
                     {offer.status !== 'closed' && <Button
                       variant="ghost"

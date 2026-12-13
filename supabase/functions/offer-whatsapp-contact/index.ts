@@ -55,7 +55,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: contact, error: contactError } = await admin
       .from('private_contacts')
-      .select('phone')
+      .select('phone, whatsapp_contact_consent')
       .eq('user_id', offer.owner_id)
       .maybeSingle();
     if (contactError) throw contactError;

@@ -590,13 +590,13 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   key={offer.id}
                   data-testid={`offer-card-${offer.id}`}
                   onClick={() => openOfferDetails(offer)}
-                  className="bg-gradient-to-b from-[#0D1E3C] to-[#081327] border border-[#D4AF37]/30 hover:border-[#2DD4BF]/65 rounded-2xl p-4 shadow-lg shadow-black/25 flex flex-col justify-between gap-3 transition-colors duration-150 cursor-pointer"
+                  className="bg-gradient-to-b from-[#0D1E3C] to-[#081327] border border-[#D4AF37]/30 hover:border-[#2DD4BF]/65 rounded-2xl p-3 sm:p-4 shadow-lg shadow-black/25 flex flex-col justify-between gap-2 sm:gap-3 transition-colors duration-150 cursor-pointer"
                 >
                   {/* 1. Member Header + Real Completed Exchanges Count */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div
-                        className="w-9 h-9 rounded-full bg-gradient-to-br from-[#163160] to-[#0A162D] border border-[#D4AF37]/45 flex items-center justify-center font-display text-xs font-bold text-[#F2D785] shrink-0"
+                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-[#163160] to-[#0A162D] border border-[#D4AF37]/45 flex items-center justify-center font-display text-xs font-bold text-[#F2D785] shrink-0"
                         aria-hidden="true"
                       >
                         {getInitials(offer.authorName)}
@@ -635,14 +635,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   </div>
 
                   {/* 2. Strict Horizontal 3-Part Layout: Left (40% Available) | Center (12% Arrow) | Right (48% Wanted) */}
-                  <div className="rounded-xl bg-[#060E1F]/90 border border-white/12 p-2.5 sm:p-3.5">
+                  <div className="rounded-xl bg-[#060E1F]/90 border border-white/12 p-2 sm:p-3.5">
                     <div className="grid grid-cols-[40%_12%_48%] items-stretch">
                       {/* LEFT: ACTIF DISPONIBLE */}
                       <div
                         data-testid={`zone-available-${offer.id}`}
                         className="flex flex-col items-center justify-start text-center min-w-0 pr-1"
                       >
-                        <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#5EEAD4] mb-2 leading-none">
+                        <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#5EEAD4] mb-1 sm:mb-2 leading-none">
                           Actif disponible
                         </span>
                         <AssetVisualBadge {...availableVisual} size="market-available" />
@@ -672,7 +672,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                         data-testid={`zone-wanted-${offer.id}`}
                         className="flex flex-col items-center justify-start text-center min-w-0 pl-1"
                       >
-                        <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#F2D785] mb-2 leading-none">
+                        <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-wider text-[#F2D785] mb-1 sm:mb-2 leading-none">
                           Actifs recherchés
                         </span>
 
@@ -713,7 +713,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   </div>
 
                   {/* 3. Footer: Mode + CTA */}
-                  <div className="space-y-2.5 pt-0.5">
+                  <div className="space-y-2 pt-0.5 sm:space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-slate-300 truncate">
                         {optionCount} possibilité{optionCount > 1 ? 's' : ''} · {offer.country}

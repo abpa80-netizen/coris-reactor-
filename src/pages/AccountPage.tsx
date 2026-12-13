@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
-  Lock,
   LogOut,
   Mail,
   MapPin,
@@ -15,13 +14,11 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
 import { supabase } from '../lib/supabase';
-import { PushNotificationSettings } from '../components/pwa/PushNotificationSettings';
-import type { UsePushNotificationsResult } from '../hooks/usePushNotifications';
 import {
   formatCompletedExchangesLabel,
   getConfirmedCompletedExchangesCount,
 } from '../utils/marketplaceQuery';
-import type { ContactPrivacy, Transaction, UserProfile } from '../types/coris';
+import type { Transaction, UserProfile } from '../types/coris';
 
 interface AccountPageProps {
   currentUser: UserProfile | null;
@@ -30,7 +27,6 @@ interface AccountPageProps {
   onLogout: () => void;
   onActivateDemoSession?: () => void;
   onTestEmail: () => Promise<{ ok: boolean; message: string }>;
-  pushState?: UsePushNotificationsResult;
 }
 
 const inputCls =
@@ -76,7 +72,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   onLogout,
   onActivateDemoSession,
   onTestEmail,
-  pushState,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -86,11 +81,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   const [country, setCountry] = useState(currentUser?.country || 'Côte d’Ivoire');
   const [city, setCity] = useState(currentUser?.city || '');
   const [bio, setBio] = useState(currentUser?.bio || '');
-  const [contactPrivacy, setContactPrivacy] = useState<ContactPrivacy>(
-    currentUser?.contactPrivacy === 'internal_only'
-      ? 'internal_only'
-      : 'accepted_transaction_only'
-  );
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [emailTestLoading, setEmailTestLoading] = useState(false);
@@ -106,11 +96,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     setCountry(currentUser.country);
     setCity(currentUser.city);
     setBio(currentUser.bio);
-    setContactPrivacy(
-      currentUser.contactPrivacy === 'internal_only'
-        ? 'internal_only'
-        : 'accepted_transaction_only'
-    );
   }, [currentUser]);
 
   if (!currentUser) {
@@ -226,12 +211,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
       bio: bio.trim(),
     });
     triggerToast('Informations personnelles enregistrées.');
-  };
-
-  const handleSavePrivacy = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateProfile({ contactPrivacy });
-    triggerToast('Préférences de confidentialité mises à jour.');
   };
 
   return (
@@ -525,58 +504,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         </div>
       </Card>}
 
-      {pushState && (
-        <PushNotificationSettings
-          pushState={pushState}
-          isAuthenticated={Boolean(currentUser.authUserId)}
-          variant="card"
-        />
-      )}
-
-      {/* 3. Mes préférences de confidentialité */}
-      <Card title="Mes préférences de confidentialité">
-        <form onSubmit={handleSavePrivacy} className="space-y-4">
-          <div>
-            <label
-              htmlFor="account-privacy"
-              className="flex items-center gap-2 text-xs font-medium text-slate-300 mb-1.5"
-            >
-              <Lock className="w-3.5 h-3.5 text-[#E6C776]" />
-              <span>Visibilité de mes coordonnées personnelles</span>
-            </label>
-            <select
-              id="account-privacy"
-              value={contactPrivacy}
-              onChange={(e) =>
-                setContactPrivacy(e.target.value as ContactPrivacy)
-              }
-              className={inputCls}
-            >
-              <option value="internal_only">
-                Messagerie interne CORIS uniquement (coordonnées jamais partagées)
-              </option>
-              <option value="accepted_transaction_only">
-                Messagerie interne · Coordonnées privées partagées uniquement après transaction acceptée
-              </option>
-            </select>
-            <p className="text-xs text-slate-400 mt-1.5">
-              Vos coordonnées privées ne sont jamais affichées publiquement sur le Marché. Elles restent protégées jusqu’à une transaction officiellement acceptée et non annulée.
-            </p>
-          </div>
-
-          <div className="flex justify-end">
-            <Button type="submit" variant="secondary">
-              Enregistrer la confidentialité
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      {/* 4. Session et déconnexion */}
+      {/* Session et déconnexion */}
       {currentUser.isAnonymous ? (
         <Card title="Protection de votre session">
-          <p className="text-sm text-amber-200 leading-relaxed">Ce compte utilise une session liée à cet appareil. Ne vous déconnectez pas et ne supprimez pas les données du navigateur : en cas de perte de session ou de changement d’appareil, contactez l’administration. Un compte sans activité pendant 90 jours est supprimé ; les historiques nécessaires peuvent être conservés sous forme anonymisée.</p>
-          <p className="text-xs text-slate-300 mt-3">Votre numéro WhatsApp est enregistré comme coordonnée privée. Sa vérification s’effectue séparément par l’équipe CORIS.</p>
+          <p className="text-sm text-slate-300 leading-relaxed">Votre session est associée à cet appareil. Pour éviter de perdre l’accès à votre compte, conservez les données de navigation et évitez de réinitialiser votre navigateur. En cas de changement ou de perte d’appareil, contactez l’assistance CORIS REACTOR. Les comptes inactifs pendant 90 jours sont désactivés selon les règles de conservation de la plateforme.</p>
         </Card>
       ) : (
       <>

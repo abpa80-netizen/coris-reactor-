@@ -1431,6 +1431,9 @@ export default function App() {
       parentPatch.terms = patch.terms;
       parentPatch.description = patch.terms;
     }
+    if (patch.whatsappContactEnabled !== undefined) {
+      parentPatch.whatsapp_contact_enabled = patch.whatsappContactEnabled === true;
+    }
     if (Object.keys(parentPatch).length > 0) {
       const { error } = await supabase.from('offers').update({
         ...parentPatch, updated_at: new Date().toISOString(),

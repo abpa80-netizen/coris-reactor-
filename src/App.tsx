@@ -1828,7 +1828,6 @@ export default function App() {
                 onUpdateProfile={handleUpdateProfile}
                 onLogout={handleLogout}
                 onTestEmail={handleTestEmail}
-                pushState={pushState}
               />
             ) : (
               <AuthPage onAuthenticated={handleAuthenticated} />

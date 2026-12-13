@@ -1055,7 +1055,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                   {!hasValidSession ? (
                     <div className="space-y-2.5">
                       <p className="text-slate-300 leading-relaxed">
-                        Les offres actives sont consultables librement. Connectez-vous à votre espace membre pour envoyer une demande d’échange.
+                        Les offres actives sont consultables librement. Pour contacter l’annonceur, utilisez le bouton WhatsApp si celui-ci est activé. La demande formelle d’échange CORIS reste réservée aux membres connectés.
                       </p>
                       {onActivateDemoSession && (
                         <Button

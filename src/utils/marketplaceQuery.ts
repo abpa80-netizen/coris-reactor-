@@ -333,7 +333,5 @@ export function resolveAccessibleContactDisplay(
   _members: PublicMemberSummary[] = [],
   _viewer?: Pick<PublicMemberSummary, 'id' | 'handle'>
 ): string {
-  return offer.whatsappContactEnabled
-    ? 'Contact WhatsApp autorisé pour cette annonce · Numéro privé'
-    : 'Contact WhatsApp non autorisé pour cette annonce';
+  return 'Contact WhatsApp · Numéro privé';
 }

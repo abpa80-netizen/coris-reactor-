@@ -66,14 +66,6 @@ interface WantedLegFormState extends LegFormState {
   id: string;
 }
 
-const TRANSFER_PRESETS = [
-  'Mobile Money',
-  'Virement bancaire',
-  'Transfert interne Reactor',
-  'Transfert interne MLC',
-  'Autre',
-];
-
 const inputCls =
   'w-full h-11 sm:h-10 px-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]';
 
@@ -179,14 +171,6 @@ function getPrimaryAssetType(
   return 'Devise externe';
 }
 
-function getMobileMoneyHint(country: string): string {
-  if (country.includes('Côte d’Ivoire')) return 'Mobile Money (Wave / Orange / MTN CI)';
-  if (country.includes('Sénégal')) return 'Mobile Money (Wave / Orange Money SN)';
-  if (country.includes('Cameroun')) return 'Mobile Money (MTN / Orange CM)';
-  if (country.includes('Maroc')) return 'Virement bancaire / Cash Plus';
-  return 'Mobile Money';
-}
-
 function getExternalCodeForState(state: LegFormState): string | undefined {
   if (state.category === 'USDT') return 'USDT';
   if (state.category === 'USDC') return 'USDC';
@@ -228,16 +212,12 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       customFiat: '',
     },
   ]);
-  const [openWantedPickerId, setOpenWantedPickerId] = useState<string | null>(
-    'opt-init-1'
-  );
+  const [openWantedPickerId, setOpenWantedPickerId] = useState<string | null>(null);
 
   const [country, setCountry] = useState(currentUser?.country || 'Côte d’Ivoire');
-  const [selectedChannels, setSelectedChannels] = useState<string[]>([
-    'Transfert interne Reactor',
-    'Transfert interne MLC',
-  ]);
-  const [customChannelNote, setCustomChannelNote] = useState('');
+  const [exchangeType, setExchangeType] = useState<'Échange interne' | 'Échange externe'>(
+    'Échange interne'
+  );
   const [additionalInfo, setAdditionalInfo] = useState(
     'Échange coordonné directement entre membres. Merci d’indiquer l’option qui vous intéresse.'
   );
@@ -256,16 +236,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     [wantedForms]
   );
 
-  const resolvedTransferMethods = useMemo(() => {
-    const list = selectedChannels.map((ch) =>
-      ch === 'Mobile Money' ? getMobileMoneyHint(country) : ch
-    );
-    const extra = customChannelNote
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return Array.from(new Set([...list.filter((x) => x !== 'Autre'), ...extra]));
-  }, [selectedChannels, customChannelNote, country]);
+  const resolvedTransferMethods = useMemo(() => [exchangeType], [exchangeType]);
 
   const contactDisplay = useMemo(
     () =>
@@ -276,15 +247,11 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
 
   const handleOpenModeForm = (mode: TransactionMode) => {
     setSelectedMode(mode);
+    setAvailablePickerOpen(true);
+    setOpenWantedPickerId(null);
     setSubmittedOffer(null);
     setErrorMsg('');
     setEscrowMutualConsent(false);
-  };
-
-  const toggleChannel = (preset: string) => {
-    setSelectedChannels((prev) =>
-      prev.includes(preset) ? prev.filter((item) => item !== preset) : [...prev, preset]
-    );
   };
 
   const handleSelectAvailableAsset = (patch: Partial<LegFormState>) => {
@@ -305,6 +272,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           nextCategory === 'USDC' ? 'BEP20' : patch.network ?? prev.network,
       };
     });
+    setAvailablePickerOpen(false);
   };
 
   const handleAddWantedOption = () => {
@@ -790,7 +758,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Column */}
-        <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-5">
+        <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-3 sm:space-y-5">
           {errorMsg && (
             <div
               role="alert"
@@ -1159,43 +1127,24 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 </select>
               </div>
 
-              <div className="space-y-2.5">
-                <span className="block text-xs font-medium text-slate-300">
-                  Moyen de transfert ou de règlement envisagé
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {TRANSFER_PRESETS.map((preset) => {
-                    const active = selectedChannels.includes(preset);
-                    const display =
-                      preset === 'Mobile Money' ? getMobileMoneyHint(country) : preset;
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => toggleChannel(preset)}
-                        className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#2DD4BF]/18 border-[#2DD4BF] text-[#5EEAD4]'
-                            : 'bg-[#060E1F] border-white/15 text-slate-300 hover:border-white/30'
-                        }`}
-                      >
-                        {display}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  type="text"
-                  value={customChannelNote}
-                  onChange={(e) => setCustomChannelNote(e.target.value)}
-                  placeholder="Préciser un autre moyen (ex. Wave CI, Orange Money, SEPA, transfert BEP20...)"
+              <div>
+                <label htmlFor="offer-exchange-type" className="block text-xs font-medium text-slate-300 mb-1.5">
+                  Type d’échange
+                </label>
+                <select
+                  id="offer-exchange-type"
+                  value={exchangeType}
+                  onChange={(e) => setExchangeType(e.target.value as 'Échange interne' | 'Échange externe')}
                   className={inputCls}
-                />
+                >
+                  <option value="Échange interne">Échange interne</option>
+                  <option value="Échange externe">Échange externe</option>
+                </select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="offer-additional-info"
+              {exchangeType === 'Échange externe' && (
+                <div>
+                  <label htmlFor="offer-additional-info"
                   className="block text-xs font-medium text-slate-300 mb-1.5"
                 >
                   Informations complémentaires
@@ -1205,10 +1154,11 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                   rows={3}
                   value={additionalInfo}
                   onChange={(e) => setAdditionalInfo(e.target.value)}
-                  placeholder="Disponibilités horaires, modalités de coordination..."
+                  placeholder="Précisez les modalités de l’échange externe..."
                   className="w-full p-3 text-sm bg-[#060E1F] text-white placeholder:text-slate-500 border border-white/15 rounded-xl focus:outline-none focus:border-[#2DD4BF]"
                 />
-              </div>
+                </div>
+              )}
 
               {/* Coordonnées de contact selon confidentialité du compte */}
               <div className="p-3.5 rounded-xl bg-[#060E1F]/90 border border-white/10 flex items-start gap-3">
@@ -1261,7 +1211,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
         </form>
 
         {/* Preview Column — MON ANNONCE (avec logos visuels) */}
-        <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
+        <div className="hidden lg:block lg:col-span-5 space-y-5 lg:sticky lg:top-20">
           <div className="rounded-2xl border border-[#D4AF37]/50 bg-gradient-to-b from-[#102447] via-[#0B1934] to-[#071124] p-5 shadow-xl shadow-black/35 space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">

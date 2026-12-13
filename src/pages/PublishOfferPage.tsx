@@ -608,13 +608,13 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
           {/* CARTE 1 : P2P DIRECT */}
-          <article className="group relative overflow-hidden rounded-2xl border border-[#2DD4BF]/40 hover:border-[#2DD4BF] bg-gradient-to-b from-[#10254B] via-[#0B1B38] to-[#071124] p-5 sm:p-6 shadow-xl shadow-black/35 flex flex-col justify-between gap-5 transition-all duration-200">
+          <article className="group relative overflow-hidden rounded-2xl border border-[#2DD4BF]/40 hover:border-[#2DD4BF] bg-gradient-to-b from-[#10254B] via-[#0B1B38] to-[#071124] p-3 sm:p-6 shadow-xl shadow-black/35 flex flex-col justify-between gap-3 sm:gap-5 transition-all duration-200">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-[#2DD4BF]/12 blur-2xl"
             />
 
-            <div className="space-y-4 relative z-10">
+            <div className="space-y-3 sm:space-y-4 relative z-10">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#2DD4BF]">
                   <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -628,7 +628,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 </p>
               </div>
 
-              <div className="relative h-44 sm:h-52 w-full overflow-hidden rounded-xl border border-white/15 bg-[#060E1F]">
+              <div className="relative h-24 sm:h-52 w-full overflow-hidden rounded-xl border border-white/15 bg-[#060E1F]">
                 <img
                   src={CARD_P2P_DIRECT_IMAGE}
                   alt="Deux professionnels africains échangeant des actifs numériques sur smartphones"
@@ -641,12 +641,12 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 />
               </div>
 
-              <p className="text-sm text-slate-200 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-200 leading-snug sm:leading-relaxed line-clamp-3">
                 « Publiez ce que vous avez disponible et ce que vous recherchez. Entrez directement en contact avec les membres intéressés pour organiser votre échange. »
               </p>
             </div>
 
-            <div className="pt-1 relative z-10">
+            <div className="pt-0.5 sm:pt-1 relative z-10">
               <Button
                 type="button"
                 variant="primary"
@@ -661,13 +661,13 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           </article>
 
           {/* CARTE 2 : SÉQUESTRE FACULTATIF */}
-          <article className="group relative overflow-hidden rounded-2xl border border-[#D4AF37]/45 hover:border-[#F2D785] bg-gradient-to-b from-[#13264A] via-[#0B1B38] to-[#071124] p-5 sm:p-6 shadow-xl shadow-black/35 flex flex-col justify-between gap-5 transition-all duration-200">
+          <article className="group relative overflow-hidden rounded-2xl border border-[#D4AF37]/45 hover:border-[#F2D785] bg-gradient-to-b from-[#13264A] via-[#0B1B38] to-[#071124] p-3 sm:p-6 shadow-xl shadow-black/35 flex flex-col justify-between gap-3 sm:gap-5 transition-all duration-200">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-[#D4AF37]/12 blur-2xl"
             />
 
-            <div className="space-y-4 relative z-10">
+            <div className="space-y-3 sm:space-y-4 relative z-10">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#F2D785]">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -681,7 +681,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 </p>
               </div>
 
-              <div className="relative h-44 sm:h-52 w-full overflow-hidden rounded-xl border border-white/15 bg-[#060E1F]">
+              <div className="relative h-24 sm:h-52 w-full overflow-hidden rounded-xl border border-white/15 bg-[#060E1F]">
                 <img
                   src={CARD_ESCROW_OPTIONAL_IMAGE}
                   alt="Poignée de main, document d'accord et bouclier de protection"
@@ -694,12 +694,12 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                 />
               </div>
 
-              <p className="text-sm text-slate-200 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-200 leading-snug sm:leading-relaxed line-clamp-3">
                 « Pour les membres qui souhaitent un encadrement supplémentaire, avec l’accord des deux parties et l’intervention d’un intermédiaire légalement habilité. »
               </p>
             </div>
 
-            <div className="pt-1 relative z-10">
+            <div className="pt-0.5 sm:pt-1 relative z-10">
               <Button
                 type="button"
                 variant="gold"

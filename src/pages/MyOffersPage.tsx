@@ -151,6 +151,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
   const [editOptions, setEditOptions] = useState<EditOptionRow[]>([]);
   const [editPaymentMethods, setEditPaymentMethods] = useState('');
   const [editTerms, setEditTerms] = useState('');
+  const [editWhatsappContactEnabled, setEditWhatsappContactEnabled] = useState(false);
   const [actionMessage, setActionMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -179,6 +180,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
     );
     setEditPaymentMethods(offer.paymentMethods.join(', '));
     setEditTerms(offer.terms);
+    setEditWhatsappContactEnabled(offer.whatsappContactEnabled === true);
   };
 
   const handleUpdateEditOption = (id: string, patch: Partial<EditOptionRow>) => {
@@ -250,6 +252,7 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
         rebuiltOptions.length > 0 ? rebuiltOptions : editingOffer.wantedOptions,
       paymentMethods: methods.length > 0 ? methods : editingOffer.paymentMethods,
       terms: editTerms,
+      whatsappContactEnabled: editWhatsappContactEnabled,
     });
     setEditingOffer(null);
   };
@@ -745,6 +748,11 @@ export const MyOffersPage: React.FC<MyOffersPageProps> = ({
                 className="w-full h-10 px-3 text-sm bg-[#060E1F] text-white border border-white/15 rounded-xl"
               />
             </div>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#0B1830] border border-[#25D366]/35 text-xs text-white cursor-pointer">
+              <input type="checkbox" checked={editWhatsappContactEnabled} onChange={(e) => setEditWhatsappContactEnabled(e.target.checked)} className="mt-0.5 rounded accent-[#25D366]" />
+              <span><span className="font-semibold text-[#5EEAD4]">Autoriser le contact WhatsApp pour cette annonce</span><span className="block text-slate-300 mt-1 leading-relaxed">Le bouton WhatsApp sera visible par les visiteurs. Votre numéro privé ne sera pas affiché dans le marché public.</span></span>
+            </label>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">

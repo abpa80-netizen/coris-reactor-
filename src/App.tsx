@@ -1294,7 +1294,7 @@ export default function App() {
       .maybeSingle();
     if (whatsappContactError) throw new Error('Impossible de vérifier votre autorisation WhatsApp : ' + whatsappContactError.message);
     const privatePhone = String(whatsappContact?.phone || '').trim();
-    if (whatsappContact?.whatsapp_contact_consent !== true || !/^\\+[1-9]\\d{7,14}$/.test(privatePhone)) {
+    if (whatsappContact?.whatsapp_contact_consent !== true || !/^\+[1-9]\d{7,14}$/.test(privatePhone)) {
       throw new Error('Pour publier une annonce sur le marché, votre compte doit disposer d’un numéro WhatsApp et de votre autorisation de contact enregistrée à l’inscription.');
     }
 

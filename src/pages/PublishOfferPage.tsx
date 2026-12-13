@@ -288,31 +288,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
         fiatCurrency: 'XOF',
         customFiat: '',
       })),
-      {
-        category: 'USDT',
-        partnerId: undefined,
-        amount: '15',
-        network: 'TRC20',
-        fiatCurrency: 'XOF',
-        customFiat: '',
-      },
-      {
-        category: 'USDT',
-        partnerId: undefined,
-        amount: '15',
-        network: 'BEP20',
-        fiatCurrency: 'XOF',
-        customFiat: '',
-      },
-      {
-        category: 'USDC',
-        partnerId: undefined,
-        amount: '15',
-        network: 'BEP20',
-        fiatCurrency: 'XOF',
-        customFiat: '',
-      },
-      ...(['XOF', 'XAF', 'EUR', 'USD', 'MAD'] as const).map((code) => ({
+      ...(['XOF', 'XAF', 'MAD'] as const).map((code) => ({
         category: 'Fiat' as ExchangeAssetCategory,
         partnerId: undefined,
         amount: code === 'XOF' || code === 'XAF' ? '6000' : '15',

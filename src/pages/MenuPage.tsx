@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Bell,
   BookOpen,
   Check,
   CheckCheck,
@@ -9,12 +8,9 @@ import {
   ChevronRight,
   FileText,
   Globe,
-  Heart,
   HelpCircle,
   Info,
   Layers,
-  MessageSquare,
-  Repeat,
   Shield,
   SlidersHorizontal,
   Users,
@@ -155,44 +151,6 @@ export const MenuPage: React.FC<MenuPageProps> = ({
       icon: <Layers className="w-4 h-4 text-[#2DD4BF]" aria-hidden="true" />,
       badge: myOffersCount > 0 ? myOffersCount : undefined,
       onClick: () => onNavigate('my-offers'),
-    },
-    {
-      id: 'transactions',
-      label: 'Mes échanges et leur suivi de coordination',
-      description: 'Suivi des étapes convenues entre participants et confirmations déclaratives',
-      icon: <Repeat className="w-4 h-4 text-[#E6C776]" aria-hidden="true" />,
-      badge: activeExchangesCount > 0 ? activeExchangesCount : undefined,
-      onClick: () => onNavigate('transactions'),
-    },
-    {
-      id: 'favorites',
-      label: 'Mes favoris',
-      description: 'Annonces enregistrées pour un accès rapide sur le Marché P2P',
-      icon: <Heart className="w-4 h-4 text-[#F2D785]" aria-hidden="true" />,
-      badge: favoritesCount > 0 ? favoritesCount : undefined,
-      onClick: onOpenFavorites,
-    },
-  ];
-
-  const communicationItems: MenuRowConfig[] = [
-    {
-      id: 'notifications',
-      label: 'Notifications',
-      description:
-        unreadNotifsCount > 0
-          ? `${unreadNotifsCount} notification${unreadNotifsCount > 1 ? 's' : ''} non lue${unreadNotifsCount > 1 ? 's' : ''}`
-          : 'Toutes vos notifications sont lues',
-      icon: <Bell className="w-4 h-4 text-[#F2D785]" aria-hidden="true" />,
-      badge: unreadNotifsCount > 0 ? unreadNotifsCount : undefined,
-      onClick: () => openSubView('notifications'),
-    },
-    {
-      id: 'messaging',
-      label: 'Messages et conversations',
-      description: 'Messagerie interne et contacts directs avec les membres',
-      icon: <MessageSquare className="w-4 h-4 text-[#2DD4BF]" aria-hidden="true" />,
-      badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
-      onClick: () => onNavigate('messaging'),
     },
   ];
 
@@ -438,10 +396,17 @@ export const MenuPage: React.FC<MenuPageProps> = ({
                   Contacter le support CORIS REACTOR
                 </div>
                 <p className="text-xs text-slate-300">
-                  Pour toute question technique sur l’utilisation de la plateforme :{' '}
-                  <strong className="text-[#5EEAD4]">support@coris-reactor.org</strong>. CORIS REACTOR facilite la mise en relation P2P mais n’intervient pas dans le règlement financier des échanges effectués hors plateforme.
+                  Pour toute question concernant l’utilisation de la plateforme, contactez directement notre équipe d’assistance sur WhatsApp. CORIS REACTOR facilite la mise en relation, mais n’intervient pas dans le règlement des échanges effectués hors plateforme.
                 </p>
               </div>
+              <a
+                href="https://wa.me/212655996172?text=Bonjour%2C%20j%E2%80%99ai%20besoin%20d%E2%80%99aide%20concernant%20CORIS%20REACTOR."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-3 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-[#062B19] text-sm font-bold transition-colors"
+              >
+                Contacter l’assistance sur WhatsApp
+              </a>
             </div>
           </Card>
         )}
@@ -489,10 +454,10 @@ export const MenuPage: React.FC<MenuPageProps> = ({
           <Card title="Conditions d’utilisation">
             <div className="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
               <p>
-                CORIS REACTOR permet aux membres de présenter leurs disponibilités et leurs besoins d’échange autour des crédits internes de start-up, notamment les unités Reactor et MLC.
+                CORIS REACTOR permet aux membres de présenter leurs disponibilités et leurs besoins d’échange autour des crédits internes des start-up.
               </p>
               <p>
-                Chaque membre s’engage à communiquer des informations exactes sur les quantités disponibles, les possibilités recherchées, les réseaux et les canaux de règlement proposés.
+                Chaque membre s’engage à publier des informations exactes sur les disponibilités proposées et les modalités d’échange envisagées.
               </p>
               <p>
                 Les échanges étant exécutés directement entre membres hors plateforme, chaque utilisateur demeure responsable du respect de la réglementation applicable dans son pays de résidence.
@@ -522,7 +487,7 @@ export const MenuPage: React.FC<MenuPageProps> = ({
             <div className="space-y-4">
               <CorisLogo variant="horizontal" size="md" showTagline />
               <p className="text-sm text-slate-200 leading-relaxed">
-                CORIS REACTOR est la plateforme dédiée à la mise en relation des membres des écosystèmes de start-up pour faciliter les échanges de crédits internes, notamment autour des unités Reactor et MLC.
+                CORIS REACTOR est une solution dédiée à la mise en relation des membres des écosystèmes de start-up afin de faciliter les échanges de crédits internes.
               </p>
               <div className="p-3.5 rounded-xl bg-[#060E1F] border border-white/10 text-xs text-slate-300">
                 Signature officielle : <strong className="text-[#F2D785]">Connecter les membres. Faciliter les échanges. Dynamiser les écosystèmes.</strong>
@@ -657,14 +622,13 @@ export const MenuPage: React.FC<MenuPageProps> = ({
       <div>
         <h1 className="font-display text-2xl font-bold text-white">Menu principal</h1>
         <p className="text-sm text-slate-300 mt-1">
-          Activités P2P, communication, services d’information et paramètres de l’application.
+          Gestion de vos annonces, informations utiles et paramètres de l’application.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="space-y-5">
           {renderSection('Mes activités', activityItems)}
-          {renderSection('Communication', communicationItems)}
         </div>
         <div className="space-y-5">
           {renderSection('Services et informations', servicesItems)}

@@ -338,6 +338,7 @@ export default function App() {
       .from('offers')
       .select(OFFER_SELECT_COLUMNS)
       .eq('status', 'active')
+      .eq('whatsapp_contact_enabled', true)
       .order('created_at', { ascending: false });
     if (seq !== marketplaceLoadSeqRef.current) return;
     if (error) {
@@ -1286,6 +1287,17 @@ export default function App() {
       throw new Error('Votre session membre Supabase est indisponible. Reconnectez-vous puis réessayez.');
     }
 
+    const { data: whatsappContact, error: whatsappContactError } = await supabase
+      .from('private_contacts')
+      .select('phone, whatsapp_contact_consent')
+      .eq('user_id', currentUser.authUserId)
+      .maybeSingle();
+    if (whatsappContactError) throw new Error('Impossible de vérifier votre autorisation WhatsApp : ' + whatsappContactError.message);
+    const privatePhone = String(whatsappContact?.phone || '').trim();
+    if (whatsappContact?.whatsapp_contact_consent !== true || !/^\\+[1-9]\\d{7,14}$/.test(privatePhone)) {
+      throw new Error('Pour publier une annonce sur le marché, votre compte doit disposer d’un numéro WhatsApp et de votre autorisation de contact enregistrée à l’inscription.');
+    }
+
     const { data: assets, error: assetsError } = await supabase
       .from('assets')
       .select('id, partner_id, symbol, name, network, partner:partners(name)')
@@ -1331,7 +1343,7 @@ export default function App() {
         mode: newOffer.transactionMode === 'escrow_optional' ? 'optional_escrow' : 'direct',
         description: newOffer.terms,
         terms: newOffer.terms,
-        whatsapp_contact_enabled: newOffer.whatsappContactEnabled === true,
+        whatsapp_contact_enabled: true,
         status: 'active',
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       })
@@ -1430,9 +1442,6 @@ export default function App() {
     if (patch.terms !== undefined) {
       parentPatch.terms = patch.terms;
       parentPatch.description = patch.terms;
-    }
-    if (patch.whatsappContactEnabled !== undefined) {
-      parentPatch.whatsapp_contact_enabled = patch.whatsappContactEnabled === true;
     }
     if (Object.keys(parentPatch).length > 0) {
       const { error } = await supabase.from('offers').update({

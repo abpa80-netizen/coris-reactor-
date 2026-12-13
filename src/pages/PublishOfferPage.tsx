@@ -1136,7 +1136,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     <div className="text-xs font-semibold text-white">Choisir un intermédiaire disponible</div>
                     {intermediariesLoading ? (
                       <p className="text-xs text-slate-400">Chargement des intermédiaires…</p>
-                    ) : availableEscrowIntermediaries.length > 0 ? (
+                    ) : countryIntermediaries.length > 0 ? (
                       <div className="space-y-2">
                         {countryIntermediaries.map((item) => {
                           const eligible = availableEscrowIntermediaries.some((candidate) => candidate.id === item.id);
@@ -1152,6 +1152,9 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                           </label>
                         );
                         })}
+                        {availableEscrowIntermediaries.length === 0 && (
+                          <p className="text-xs text-amber-200">Aucun profil de cette liste n’est actuellement sélectionnable : il faut un statut actif et une habilitation légale vérifiée.</p>
+                        )}
                       </div>
                     ) : (
                       <p className="text-xs text-slate-400">Aucun intermédiaire n’a été ajouté depuis l’administration pour {country}.</p>

@@ -40,8 +40,8 @@ export function getSelectionIdentityKey(val: {
   }
   if (val.category === 'Reactor') return 'partner:partner-reactor';
   if (val.category === 'MLC') return 'partner:partner-mlc';
-  if (val.category === 'USDT') return `crypto:USDT:${val.network}`;
-  if (val.category === 'USDC') return 'crypto:USDC:BEP20';
+  if (val.category === 'USDT') return 'crypto:USDT';
+  if (val.category === 'USDC') return 'crypto:USDC';
   const code =
     val.fiatCurrency === 'Autre'
       ? (val.customFiat || '').trim().toUpperCase() || 'AUTRE'
@@ -95,7 +95,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
       ? `Symbole confirmé : ${confirmedPartnerSymbol}`
       : 'Partenaire officiel · Symbole à confirmer'
     : value.category === 'USDT' || value.category === 'USDC'
-      ? `Réseau ${value.network}`
+      ? 'Devise externe'
       : activeExternal?.subtitle || 'Devise externe';
 
   const borderFocusCls =
@@ -244,7 +244,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {EXTERNAL_ASSETS_CATALOG.filter((item) => !['USDT', 'USDC', 'EUR', 'USD'].includes(item.code)).map((item) => {
+              {EXTERNAL_ASSETS_CATALOG.filter((item) => !['EUR', 'USD'].includes(item.code)).map((item) => {
                 const isSelected =
                   (item.code === 'USDT' && value.category === 'USDT') ||
                   (item.code === 'USDC' && value.category === 'USDC') ||
@@ -257,13 +257,10 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
 
                 if (!isSelected) {
                   if (item.code === 'USDT') {
-                    const trcUsed = isKeyDisabled('crypto:USDT:TRC20');
-                    const bepUsed = isKeyDisabled('crypto:USDT:BEP20');
-                    disabled = trcUsed && bepUsed;
-                    if (trcUsed && !bepUsed) chosenNetwork = 'BEP20';
-                    else if (!trcUsed) chosenNetwork = 'TRC20';
+                    disabled = isKeyDisabled('crypto:USDT');
+                    chosenNetwork = 'TRC20';
                   } else if (item.code === 'USDC') {
-                    disabled = isKeyDisabled('crypto:USDC:BEP20');
+                    disabled = isKeyDisabled('crypto:USDC');
                     chosenNetwork = 'BEP20';
                   } else {
                     disabled = isKeyDisabled(`fiat:${item.code}`);
@@ -314,7 +311,7 @@ export const AssetVisualSelector: React.FC<AssetVisualSelectorProps> = ({
                       <div className="text-[10px] text-slate-400 leading-tight truncate">
                         {disabled
                           ? 'Déjà choisi'
-                          : item.subtitle}
+                          : item.kind === 'crypto' ? 'Actif externe' : item.subtitle}
                       </div>
                     </div>
 

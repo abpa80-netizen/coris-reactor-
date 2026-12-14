@@ -86,33 +86,33 @@ const ASSET_ALIASES: AssetAliasDef[] = [
   },
   {
     assetKey: 'partner:partner-dilan-im-mirror',
-    label: 'DILAN IM MIRROR',
-    patterns: [/\bdilan(?:\s+im)?(?:\s+mirror)?\b/i],
+    label: 'DILAN MIRROR (DM)',
+    patterns: [/\bdilan(?:\s+im)?(?:\s+mirror)?\b/i, /\bdm\b/i],
   },
   {
     assetKey: 'partner:partner-micron-global',
-    label: 'MICRON GLOBAL',
-    patterns: [/\bmicron(?:\s+global)?\b/i],
+    label: 'MICRON GLOBAL (MG)',
+    patterns: [/\bmicron(?:\s+global)?\b/i, /\bmg\b/i],
   },
   {
     assetKey: 'partner:partner-solargroup',
-    label: 'SOLARGROUP',
-    patterns: [/\bsolar\s*group\b/i],
+    label: 'SOLARGROUP (SG)',
+    patterns: [/\bsolar\s*group\b/i, /\bsg\b/i],
   },
   {
     assetKey: 'partner:partner-rina-ai',
-    label: 'RINA AI',
-    patterns: [/\brina(?:\s+ai)?\b/i],
+    label: 'RINA AI (R-AI)',
+    patterns: [/\brina(?:\s+ai)?\b/i, /\br-ai\b/i],
   },
   {
     assetKey: 'partner:partner-unicorn-brothers',
-    label: 'UNICORN BROTHERS',
-    patterns: [/\bunicorn(?:\s+brothers)?\b/i],
+    label: 'UNICORN BROTHERS (UB)',
+    patterns: [/\bunicorn(?:\s+brothers)?\b/i, /\bub\b/i],
   },
   {
     assetKey: 'partner:partner-science-citizen-glamp',
-    label: 'SCIENCE CITIZEN GLAMP',
-    patterns: [/\bscience\s+citizen(?:\s+glamp)?\b/i, /\bglamp\b/i],
+    label: 'SCIENCE CITIZEN GLAMP (SCG)',
+    patterns: [/\bscience\s+citizen(?:\s+glamp)?\b/i, /\bscg\b/i, /\bglamp\b/i],
   },
   {
     assetKey: 'USDT',
@@ -756,7 +756,7 @@ function buildConversationalAnswer(rawInput: string): {
   if (/\b(actifs?|reactor|rct|mlc|usdt|usdc|devises?|xof|xaf|partenaires?)\b/i.test(q)) {
     return {
       text:
-        'Les annonces P2P de CORIS REACTOR couvrent plusieurs catégories d’actifs :\n\n• **Unités de l’écosystème** : **Reactor (RCT)** et **MLC**.\n• **Partenaires référencés** : DILAN IM MIRROR, MICRON GLOBAL, SOLARGROUP, RINA AI, UNICORN BROTHERS, SCIENCE CITIZEN GLAMP.\n• **Cryptomonnaies stables** : **USDT (TRC20)**, **USDT (BEP20)** et **USDC (BEP20)**.\n• **Devises fiat** : **XOF**, **XAF**, **EUR**, **USD**, **MAD**, etc.\n\nVous pouvez me demander de rechercher des annonces sur chacun de ces actifs !',
+        'Les annonces P2P de CORIS REACTOR couvrent plusieurs catégories d’actifs :\n\n• **Unités de l’écosystème** : **REACTOR (RCT)**, **MLC**, **MICRON GLOBAL (MG)**, **UNICORN BROTHERS (UB)**, **SCIENCE CITIZEN GLAMP (SCG)**, **RINA AI (R-AI)**, **SOLARGROUP (SG)** et **DILAN MIRROR (DM)**.\n• **Partenaires référencés** : \n• **Cryptomonnaies stables** : **USDT (TRC20)**, **USDT (BEP20)** et **USDC (BEP20)**.\n• **Devises fiat** : **XOF**, **XAF**, **EUR**, **USD**, **MAD**, etc.\n\nVous pouvez me demander de rechercher des annonces sur chacun de ces actifs !',
       followUpSuggestions: [
         'Je possède 10 MLC, trouve des annonces',
         'Différence entre TRC20 et BEP20 ?',

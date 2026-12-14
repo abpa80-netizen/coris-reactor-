@@ -1373,17 +1373,12 @@ export default function App() {
     if (assetsError) throw new Error('Impossible de charger le catalogue des actifs : ' + assetsError.message);
 
     const resolveAssetId = (leg: Offer['available']): string => {
-      const partnerName = leg.partnerId
-        ? leg.category === 'Reactor' ? 'REACTOR'
-          : leg.category === 'MLC' ? 'MLC'
-          : leg.displayLabel
-        : null;
-      const symbol = leg.category === 'Reactor' ? 'RCT'
-        : leg.category === 'MLC' ? 'MLC'
-        : leg.category === 'USDT' ? 'USDT'
+      const partner = leg.partnerId ? PARTNERS_CATALOG.find((item) => item.id === leg.partnerId) : undefined;
+      const partnerName = partner?.officialName || null;
+      const symbol = partner ? getConfirmedPartnerSymbol(partner) : leg.category === 'USDT' ? 'USDT'
         : leg.category === 'USDC' ? 'USDC'
         : leg.category === 'Fiat' ? leg.unit
-        : leg.confirmedSymbol || null;
+        : null;
       const match = (assets || []).find((asset: any) => {
         if (partnerName) {
           return asset.partner?.name === partnerName
@@ -1502,17 +1497,12 @@ export default function App() {
       return;
     }
     const resolveAssetId = (leg: OfferAssetLeg): string => {
-      const partnerName = leg.partnerId
-        ? leg.category === 'Reactor' ? 'REACTOR'
-          : leg.category === 'MLC' ? 'MLC'
-          : leg.displayLabel
-        : null;
-      const symbol = leg.category === 'Reactor' ? 'RCT'
-        : leg.category === 'MLC' ? 'MLC'
-        : leg.category === 'USDT' ? 'USDT'
+      const partner = leg.partnerId ? PARTNERS_CATALOG.find((item) => item.id === leg.partnerId) : undefined;
+      const partnerName = partner?.officialName || null;
+      const symbol = partner ? getConfirmedPartnerSymbol(partner) : leg.category === 'USDT' ? 'USDT'
         : leg.category === 'USDC' ? 'USDC'
         : leg.category === 'Fiat' ? leg.unit
-        : leg.confirmedSymbol || null;
+        : null;
       const match = (assets || []).find((asset: any) => partnerName
         ? asset.partner?.name === partnerName
           && (symbol ? String(asset.symbol || '').toUpperCase() === symbol.toUpperCase() : !asset.symbol)

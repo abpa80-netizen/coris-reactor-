@@ -786,6 +786,43 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
             </div>
           )}
 
+          {selectedMode === 'escrow_optional' && (
+            <section className="rounded-2xl border-2 border-[#D4AF37]/65 bg-gradient-to-br from-[#182B4B] via-[#10213F] to-[#071124] p-4 sm:p-6 shadow-xl shadow-black/30 space-y-4">
+              <button type="button" onClick={() => setIntermediaryDirectoryOpen((open) => !open)} aria-expanded={intermediaryDirectoryOpen} className="w-full flex items-center gap-4 text-left group">
+                <span className="flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/45 shrink-0"><ShieldCheck className="w-8 h-8 text-[#F2D785]" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#F2D785]">Étape préalable · Séquestre facultatif</span>
+                  <span className="block font-display text-lg sm:text-xl font-bold text-white mt-1">Choisir un intermédiaire</span>
+                  <span className="block text-xs sm:text-sm text-slate-300 mt-1">Consultez l’annuaire des représentants locaux, leurs pays, statuts et commissions avant de remplir votre annonce.</span>
+                </span>
+                <span className="shrink-0 rounded-xl bg-[#D4AF37] px-3 py-2 text-xs sm:text-sm font-bold text-[#071124] group-hover:bg-[#F2D785]">{intermediaryDirectoryOpen ? 'Fermer' : 'Voir l’annuaire'}</span>
+              </button>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="rounded-full bg-white/10 px-3 py-1.5 text-slate-200">{publicIntermediaries.length} profil(s) enregistré(s)</span>
+                {selectedIntermediaryId && <span className="rounded-full bg-[#2DD4BF]/15 border border-[#2DD4BF]/40 px-3 py-1.5 text-[#5EEAD4]">Intermédiaire choisi : {publicIntermediaries.find((item) => item.id === selectedIntermediaryId)?.fullName || 'Sélection'}</span>}
+              </div>
+              {intermediaryDirectoryOpen && <div className="border-t border-[#D4AF37]/25 pt-4 space-y-3">
+                <p className="text-xs sm:text-sm text-slate-300">Choisissez un intermédiaire correspondant au pays de votre annonce. Les profils non disponibles restent visibles, mais ne peuvent pas être sélectionnés.</p>
+                {intermediariesLoading ? <p className="text-sm text-slate-300">Chargement des intermédiaires…</p> : publicIntermediaries.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {publicIntermediaries.map((item) => {
+                      const eligible = availableEscrowIntermediaries.some((candidate) => candidate.id === item.id);
+                      const sameCountry = isIntermediaryInOfferCountry(item);
+                      const adminStatus = item.moderatorStatus === 'active' ? 'Actif' : item.moderatorStatus === 'pending' ? 'En attente' : item.moderatorStatus === 'suspended' ? 'Suspendu' : item.active ? 'Actif' : 'Inactif';
+                      const statusLabel = `${adminStatus} · ${eligible ? 'habilitation vérifiée' : !sameCountry ? 'hors pays de l’annonce' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'justificatif à vérifier' : 'habilitation non vérifiée'}`;
+                      const commissionLabel = item.commissionValue == null ? 'Commission à préciser' : item.commissionType === 'percentage' ? `${formatNumber(item.commissionValue)} %` : `${formatNumber(item.commissionValue)}${item.commissionCurrency ? ` ${item.commissionCurrency}` : ''}`;
+                      return <label key={item.id} className={`flex items-start gap-3 p-4 rounded-xl border-2 transition-colors ${eligible ? 'cursor-pointer' : 'cursor-not-allowed opacity-65'} ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/15 bg-[#060E1F]/90'}`}>
+                        <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} disabled={!eligible} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 w-4 h-4 accent-[#2DD4BF]" />
+                        <span className="min-w-0 flex-1"><span className="block text-sm sm:text-base font-bold text-white">{item.fullName}</span><span className="block text-xs text-slate-300 mt-1">{item.country} · {statusLabel}</span><span className="block text-xs sm:text-sm font-semibold text-[#F2D785] mt-2">Commission : {commissionLabel}</span>{item.roleScopeDescription && <span className="block text-xs text-slate-400 mt-1">{item.roleScopeDescription}</span>}{eligible && <span className="inline-block mt-2 text-[11px] font-semibold text-[#5EEAD4]">Sélection disponible</span>}</span>
+                      </label>;
+                    })}
+                  </div>
+                ) : <p className="text-sm text-slate-300">Aucun intermédiaire public n’est actuellement enregistré depuis l’administration.</p>}
+                {publicIntermediaries.length > 0 && availableEscrowIntermediaries.length === 0 && <p className="text-xs text-amber-200">Aucun profil n’est actuellement sélectionnable pour le pays choisi. Vérifiez le pays de l’annonce ou contactez l’administration.</p>}
+              </div>}
+            </section>
+          )}
+
           {/* ZONE A — CE QUE J'AI DISPONIBLE */}
           <Card>
             <div className="space-y-4">
@@ -1133,48 +1170,6 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     <li>Tant que ces conditions ne sont pas réunies, le séquestre reste en attente et n’est pas activé.</li>
                     <li>CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.</li>
                   </ul>
-                  <div className="space-y-2 pt-3 border-t border-white/10">
-                    <button type="button" onClick={() => setIntermediaryDirectoryOpen((open) => !open)} aria-expanded={intermediaryDirectoryOpen} className="w-full flex items-center justify-between gap-3 text-left text-xs font-semibold text-white">
-                      <span>Intermédiaires (séquestre facultatif) · Annuaire des représentants locaux</span>
-                      <span className="text-[#F2D785]">{intermediaryDirectoryOpen ? 'Masquer' : 'Voir l’annuaire'} {intermediaryDirectoryOpen ? '−' : '+'}</span>
-                    </button>
-                    {intermediaryDirectoryOpen && <div className="space-y-2">
-                      <p className="text-xs text-slate-300">Consultez les profils enregistrés par l’administration. Seuls les intermédiaires actifs, habilités et intervenant dans le pays de cette annonce peuvent être sélectionnés.</p>
-                    {intermediariesLoading ? (
-                      <p className="text-xs text-slate-400">Chargement des intermédiaires…</p>
-                    ) : publicIntermediaries.length > 0 ? (
-                      <div className="space-y-2">
-                        {publicIntermediaries.map((item) => {
-                          const eligible = availableEscrowIntermediaries.some((candidate) => candidate.id === item.id);
-                          const sameCountry = isIntermediaryInOfferCountry(item);
-                          const adminStatus = item.moderatorStatus === 'active' ? 'Actif' : item.moderatorStatus === 'pending' ? 'En attente' : item.moderatorStatus === 'suspended' ? 'Suspendu' : item.active ? 'Actif' : 'Inactif';
-                          const statusLabel = `${adminStatus} · ${eligible ? 'habilitation vérifiée' : !sameCountry ? 'hors pays de l’annonce' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'justificatif à vérifier' : 'habilitation non vérifiée'}`;
-                          const commissionLabel = item.commissionValue == null
-                            ? 'Commission à préciser'
-                            : item.commissionType === 'percentage'
-                              ? `${formatNumber(item.commissionValue)} %`
-                              : `${formatNumber(item.commissionValue)}${item.commissionCurrency ? ` ${item.commissionCurrency}` : ''}`;
-                          return (
-                          <label key={item.id} className={`flex items-start gap-2.5 p-3 rounded-xl border ${eligible ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/10 bg-[#060E1F]'}`}>
-                            <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} disabled={!eligible} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 accent-[#2DD4BF]" />
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold text-white">{item.fullName}</span>
-                              <span className="block text-xs text-slate-300">{item.country} · {statusLabel}</span>
-                              <span className="block text-xs text-[#F2D785] mt-1">Commission : {commissionLabel}</span>
-                              {item.roleScopeDescription && <span className="block text-xs text-slate-400 mt-1">{item.roleScopeDescription}</span>}
-                            </span>
-                          </label>
-                        );
-                        })}
-                        {availableEscrowIntermediaries.length === 0 && (
-                          <p className="text-xs text-amber-200">Aucun profil de cette liste n’est actuellement sélectionnable : il faut un statut actif et une habilitation légale vérifiée.</p>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400">Aucun intermédiaire public n’est actuellement enregistré depuis l’administration.</p>
-                    )}
-                    </div>}
-                  </div>
                   <label className="flex items-start gap-2.5 pt-2 border-t border-[#D4AF37]/25 text-xs text-white cursor-pointer">
                     <input
                       type="checkbox"

@@ -164,7 +164,6 @@ export default function App() {
       const { data, error } = await supabase
         .from('intermediaries')
         .select('id, display_name, country, description, is_active, legal_custody_authorized, legal_authorization_verified, legal_auth_reference_present, adminDetails:intermediary_admin_details(moderator_status)')
-        .order('created_at', { ascending: false })
         .limit(200);
       if (cancelled) return;
       if (error) {

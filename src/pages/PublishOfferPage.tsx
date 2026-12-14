@@ -225,19 +225,19 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
   );
   const [escrowMutualConsent, setEscrowMutualConsent] = useState(false);
   const [selectedIntermediaryId, setSelectedIntermediaryId] = useState('');
-  const countryIntermediaries = useMemo(
-    () => intermediaries.filter((item) =>
-      item.isDemo === false &&
-      (item.country === country || item.coveredCountries.includes(country))
-    ),
-    [intermediaries, country]
+  const [intermediaryDirectoryOpen, setIntermediaryDirectoryOpen] = useState(false);
+  const publicIntermediaries = useMemo(
+    () => intermediaries.filter((item) => item.isDemo === false),
+    [intermediaries]
   );
+  const isIntermediaryInOfferCountry = (item: Intermediary) =>
+    item.country === country || item.coveredCountries.includes(country);
   const availableEscrowIntermediaries = useMemo(
-    () => countryIntermediaries.filter((item) =>
-      item.active && item.moderatorStatus !== 'pending' && item.moderatorStatus !== 'suspended' && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
+    () => publicIntermediaries.filter((item) =>
+      isIntermediaryInOfferCountry(item) && item.active && item.moderatorStatus !== 'pending' && item.moderatorStatus !== 'suspended' && item.legalCustodyAuthorized && item.legalAuthorizationVerified &&
       item.hasLegalAuthReference === true
     ),
-    [countryIntermediaries]
+    [publicIntermediaries, country]
   );
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -1133,21 +1133,33 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                     <li>CORIS REACTOR ne reçoit, ne conserve et ne transfère jamais les fonds.</li>
                   </ul>
                   <div className="space-y-2 pt-3 border-t border-white/10">
-                    <div className="text-xs font-semibold text-white">Choisir un intermédiaire disponible</div>
+                    <button type="button" onClick={() => setIntermediaryDirectoryOpen((open) => !open)} aria-expanded={intermediaryDirectoryOpen} className="w-full flex items-center justify-between gap-3 text-left text-xs font-semibold text-white">
+                      <span>Intermédiaires (séquestre facultatif) · Annuaire des représentants locaux</span>
+                      <span className="text-[#F2D785]">{intermediaryDirectoryOpen ? 'Masquer' : 'Voir l’annuaire'} {intermediaryDirectoryOpen ? '−' : '+'}</span>
+                    </button>
+                    {intermediaryDirectoryOpen && <div className="space-y-2">
+                      <p className="text-xs text-slate-300">Consultez les profils enregistrés par l’administration. Seuls les intermédiaires actifs, habilités et intervenant dans le pays de cette annonce peuvent être sélectionnés.</p>
                     {intermediariesLoading ? (
                       <p className="text-xs text-slate-400">Chargement des intermédiaires…</p>
-                    ) : countryIntermediaries.length > 0 ? (
+                    ) : publicIntermediaries.length > 0 ? (
                       <div className="space-y-2">
-                        {countryIntermediaries.map((item) => {
+                        {publicIntermediaries.map((item) => {
                           const eligible = availableEscrowIntermediaries.some((candidate) => candidate.id === item.id);
+                          const sameCountry = isIntermediaryInOfferCountry(item);
                           const adminStatus = item.moderatorStatus === 'active' ? 'Actif' : item.moderatorStatus === 'pending' ? 'En attente' : item.moderatorStatus === 'suspended' ? 'Suspendu' : item.active ? 'Actif' : 'Inactif';
-                          const statusLabel = `${adminStatus} · ${eligible ? 'habilitation vérifiée' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'justificatif à vérifier' : 'habilitation non vérifiée'}`;
+                          const statusLabel = `${adminStatus} · ${eligible ? 'habilitation vérifiée' : !sameCountry ? 'hors pays de l’annonce' : item.legalCustodyAuthorized && item.legalAuthorizationVerified ? 'justificatif à vérifier' : 'habilitation non vérifiée'}`;
+                          const commissionLabel = item.commissionValue == null
+                            ? 'Commission à préciser'
+                            : item.commissionType === 'percentage'
+                              ? `${formatNumber(item.commissionValue)} %`
+                              : `${formatNumber(item.commissionValue)}${item.commissionCurrency ? ` ${item.commissionCurrency}` : ''}`;
                           return (
                           <label key={item.id} className={`flex items-start gap-2.5 p-3 rounded-xl border ${eligible ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} ${selectedIntermediaryId === item.id ? 'border-[#5EEAD4] bg-[#2DD4BF]/10' : 'border-white/10 bg-[#060E1F]'}`}>
                             <input type="radio" name="preferred-intermediary" value={item.id} checked={selectedIntermediaryId === item.id} disabled={!eligible} onChange={() => setSelectedIntermediaryId(item.id)} className="mt-1 accent-[#2DD4BF]" />
                             <span className="min-w-0">
                               <span className="block text-sm font-semibold text-white">{item.fullName}</span>
                               <span className="block text-xs text-slate-300">{item.country} · {statusLabel}</span>
+                              <span className="block text-xs text-[#F2D785] mt-1">Commission : {commissionLabel}</span>
                               {item.roleScopeDescription && <span className="block text-xs text-slate-400 mt-1">{item.roleScopeDescription}</span>}
                             </span>
                           </label>
@@ -1158,8 +1170,9 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
                         )}
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-400">Aucun intermédiaire n’a été ajouté depuis l’administration pour {country}.</p>
+                      <p className="text-xs text-slate-400">Aucun intermédiaire public n’est actuellement enregistré depuis l’administration.</p>
                     )}
+                    </div>}
                   </div>
                   <label className="flex items-start gap-2.5 pt-2 border-t border-[#D4AF37]/25 text-xs text-white cursor-pointer">
                     <input

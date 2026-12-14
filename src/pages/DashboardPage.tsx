@@ -46,7 +46,7 @@ const heroSlides = [
     title: 'Des opportunités, en toute simplicité.',
     description: 'Consultez les offres et échangez directement avec leurs annonceurs.',
     detail: 'Les participants conviennent ensemble des modalités et réalisent leurs transferts en dehors de CORIS.',
-    image: CARD_P2P_DIRECT_IMAGE,
+    image: getOfferImage('Devise externe'),
     accent: 'from-[#061a2c]/95 via-[#06243b]/75 to-[#06243b]/15',
     icon: ArrowLeftRight,
     points: ['Offres consultables', 'Échanges entre membres', 'Modalités convenues ensemble'],
@@ -56,7 +56,7 @@ const heroSlides = [
     title: 'Une option d’accompagnement pour certains échanges.',
     description: 'Consultez les représentants disponibles et les conditions proposées.',
     detail: 'Le recours à un intermédiaire reste facultatif et dépend de l’accord des participants.',
-    image: CARD_ESCROW_OPTIONAL_IMAGE,
+    image: getOfferImage('MLC'),
     accent: 'from-[#17172a]/95 via-[#25203a]/75 to-[#25203a]/15',
     icon: ShieldCheck,
     points: ['Choix facultatif', 'Intermédiaire désigné', 'Accord préalable des parties'],
@@ -161,29 +161,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </section>
 
-      {/* Accès principaux : deux modes clairement différenciés */}
-      <section aria-label="Choisir un mode d’échange" className="grid grid-cols-2 gap-3 sm:gap-5">
+      {/* Accès principaux : deux cartes rectangulaires, image et texte côte à côte */}
+      <section aria-label="Choisir un mode d’échange" className="grid grid-cols-2 gap-2.5 sm:gap-4">
         <button
           type="button"
           onClick={() => onExploreWithMode('p2p_direct')}
-          className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80"
+          className="group flex min-h-[132px] min-w-0 overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[176px]"
         >
-          <div className="relative h-[105px] sm:h-[165px] overflow-hidden">
-            <img src={CARD_P2P_DIRECT_IMAGE} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#061526]/90 via-[#061526]/15 to-transparent" />
-            <span className="absolute left-3 top-3 rounded-full border border-[#5EEAD4]/40 bg-[#062C38]/85 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold tracking-[0.12em] text-[#8AF3E5]">
-              MODE 01
-            </span>
-            <span className="absolute bottom-3 left-3 right-2 font-display text-sm sm:text-xl font-extrabold tracking-wide text-white">
-              P2P DIRECT
-            </span>
+          <div className="relative w-[40%] shrink-0 overflow-hidden sm:w-[42%]">
+            <img src={getOfferImage('Devise externe')} alt="Illustration professionnelle d’un échange entre membres" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[176px]" referrerPolicy="no-referrer" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#08182B]/35" />
           </div>
-          <div className="p-3 sm:p-4">
-            <p className="min-h-[42px] text-[11px] sm:text-sm leading-relaxed text-slate-200">
-              Contactez directement les membres et convenez des modalités de votre échange.
+          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-4">
+            <span className="mb-1.5 inline-flex w-fit rounded-full border border-[#5EEAD4]/40 bg-[#062C38]/65 px-2 py-1 text-[8px] sm:text-[10px] font-bold tracking-[0.1em] text-[#8AF3E5]">MODE 01</span>
+            <span className="font-display text-[12px] leading-tight sm:text-lg font-extrabold text-white">P2P DIRECT</span>
+            <p className="mt-1.5 text-[9px] leading-snug sm:text-xs sm:leading-relaxed text-slate-200">
+              Échangez directement avec les membres et convenez des modalités.
             </p>
-            <span className="mt-2 inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-[#67E9D8]">
-              Explorer les offres <ChevronRight className="h-3.5 w-3.5" />
+            <span className="mt-2 inline-flex items-center gap-0.5 text-[9px] sm:text-xs font-bold text-[#67E9D8]">
+              Explorer <ChevronRight className="h-3 w-3" />
             </span>
           </div>
         </button>
@@ -191,24 +187,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onExploreWithMode('escrow_optional')}
-          className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80"
+          className="group flex min-h-[132px] min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80 sm:min-h-[176px]"
         >
-          <div className="relative h-[105px] sm:h-[165px] overflow-hidden">
-            <img src={CARD_ESCROW_OPTIONAL_IMAGE} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#171321]/90 via-[#171321]/15 to-transparent" />
-            <span className="absolute left-3 top-3 rounded-full border border-[#F2D785]/45 bg-[#342713]/85 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold tracking-[0.12em] text-[#F5DE9A]">
-              MODE 02
-            </span>
-            <span className="absolute bottom-3 left-3 right-2 font-display text-sm sm:text-xl font-extrabold tracking-wide text-white">
-              SÉQUESTRE FACULTATIF
-            </span>
+          <div className="relative w-[40%] shrink-0 overflow-hidden sm:w-[42%]">
+            <img src={getOfferImage('MLC')} alt="Illustration professionnelle de coordination d’échange" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[176px]" referrerPolicy="no-referrer" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#15182A]/35" />
           </div>
-          <div className="p-3 sm:p-4">
-            <p className="min-h-[42px] text-[11px] sm:text-sm leading-relaxed text-slate-200">
-              Consultez les représentants disponibles et choisissez cette option d’un commun accord.
+          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-4">
+            <span className="mb-1.5 inline-flex w-fit rounded-full border border-[#F2D785]/45 bg-[#342713]/75 px-2 py-1 text-[8px] sm:text-[10px] font-bold tracking-[0.1em] text-[#F5DE9A]">MODE 02</span>
+            <span className="font-display text-[11px] leading-tight sm:text-lg font-extrabold text-white">SÉQUESTRE</span>
+            <p className="mt-1.5 text-[9px] leading-snug sm:text-xs sm:leading-relaxed text-slate-200">
+              Option facultative avec un intermédiaire choisi d’un commun accord.
             </p>
-            <span className="mt-2 inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-[#F2D785]">
-              Voir les conditions <ChevronRight className="h-3.5 w-3.5" />
+            <span className="mt-2 inline-flex items-center gap-0.5 text-[9px] sm:text-xs font-bold text-[#F2D785]">
+              Voir les conditions <ChevronRight className="h-3 w-3" />
             </span>
           </div>
         </button>

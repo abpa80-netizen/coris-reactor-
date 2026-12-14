@@ -89,7 +89,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Présentation principale : carrousel automatique */}
       <section
         aria-label="Présentation de CORIS REACTOR"
-        className="relative isolate min-h-[310px] sm:min-h-[350px] overflow-hidden rounded-[24px] border border-white/10 bg-[#0B1C36] shadow-[0_18px_55px_rgba(0,0,0,0.28)]"
+        className="relative isolate h-[158px] sm:h-[180px] overflow-hidden rounded-[20px] border border-white/10 bg-[#0B1C36] shadow-[0_18px_55px_rgba(0,0,0,0.28)]"
       >
         {heroSlides.map((item, index) => (
           <div
@@ -108,30 +108,30 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         ))}
 
-        <div className="relative z-10 flex min-h-[310px] sm:min-h-[350px] flex-col justify-between p-5 sm:p-8 lg:p-10">
+        <div className="relative z-10 flex h-[158px] sm:h-[180px] flex-col justify-between p-3.5 sm:p-5 lg:p-6">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-[#68E7D7] backdrop-blur-sm">
-              <SlideIcon className="h-5 w-5" aria-hidden="true" />
+            <span className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-[#68E7D7] backdrop-blur-sm">
+              <SlideIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
             </span>
-            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#F0D78D]">
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] text-[#F0D78D]">
               {slide.eyebrow}
             </span>
           </div>
 
-          <div key={activeSlide} className="max-w-[700px] animate-[coris-slide-in_.55s_ease-out]">
-            <p className="mb-2 text-xs sm:text-sm font-semibold tracking-wide text-[#72E9DC]">
+          <div key={activeSlide} className="max-w-[700px] animate-[coris-slide-in_.55s_ease-out] pr-1">
+            <p className="mb-1 text-[9px] sm:text-[10px] font-semibold tracking-wide text-[#72E9DC]">
               {activeSlide === 0 ? 'Connecter. Échanger. Développer.' : 'CORIS REACTOR · Échanges de crédits internes'}
             </p>
-            <h1 className="max-w-[640px] text-[27px] sm:text-4xl lg:text-[44px] font-bold leading-[1.12] tracking-tight text-white text-balance">
+            <h1 className="max-w-[640px] text-[17px] sm:text-[22px] lg:text-[26px] font-bold leading-tight tracking-tight text-white text-balance">
               {slide.title}
             </h1>
-            <p className="mt-3 max-w-[590px] text-sm sm:text-base font-semibold leading-relaxed text-white/95">
+            <p className="mt-1 max-w-[590px] text-[10px] sm:text-xs font-semibold leading-snug text-white/95">
               {slide.description}
             </p>
-            <p className="mt-2 max-w-[590px] text-xs sm:text-sm leading-relaxed text-slate-200">
+            <p className="mt-1 hidden max-w-[590px] text-[10px] leading-snug text-slate-200 sm:block">
               {slide.detail}
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-1.5 hidden flex-wrap gap-1.5 sm:flex">
               {slide.points.map((point) => (
                 <span key={point} className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#061326]/45 px-2.5 py-1.5 text-[10px] sm:text-xs font-medium text-white/95 backdrop-blur-sm">
                   <CircleCheck className="h-3.5 w-3.5 text-[#69E5D5]" aria-hidden="true" />
@@ -141,7 +141,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-3">
+          <div className="flex items-center justify-between pt-1">
             <div className="flex items-center gap-2" aria-label={`Diapositive ${activeSlide + 1} sur ${heroSlides.length}`}>
               {heroSlides.map((item, index) => (
                 <button
@@ -154,7 +154,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 />
               ))}
             </div>
-            <span className="text-[10px] sm:text-xs font-medium tracking-wide text-white/75">
+            <span className="text-[9px] font-medium tracking-wide text-white/75">
               {String(activeSlide + 1).padStart(2, '0')} / 03
             </span>
           </div>

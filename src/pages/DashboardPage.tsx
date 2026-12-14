@@ -166,13 +166,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onExploreWithMode('p2p_direct')}
-          className="group flex h-full min-h-[116px] min-w-0 flex-row overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[150px]"
+          className="group flex h-full min-h-[190px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[150px]"
         >
-          <div className="relative w-[38%] min-w-[76px] shrink-0 overflow-hidden sm:w-[40%] sm:min-w-[112px]">
-            <img src={CARD_P2P_DIRECT_IMAGE} alt="Illustration professionnelle d’un échange entre membres" className="h-full min-h-[116px] w-full object-cover object-center brightness-110 saturate-125 transition-transform duration-500 group-hover:scale-105 sm:min-h-[150px]" referrerPolicy="no-referrer" />
+          <div className="relative h-[100px] w-full shrink-0 overflow-hidden sm:h-[132px]">
+            <img src={CARD_P2P_DIRECT_IMAGE} alt="Illustration professionnelle d’un échange entre membres" className="h-full w-full object-cover object-center brightness-110 saturate-125 transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#08182B]/35" />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-3">
+          <div className="flex min-w-0 flex-1 flex-col justify-center p-2.5 sm:p-3">
             <span className="mb-1.5 inline-flex w-fit rounded-full border border-[#5EEAD4]/40 bg-[#062C38]/65 px-2 py-1 text-[8px] sm:text-[10px] font-bold tracking-[0.1em] text-[#8AF3E5]">MODE 01</span>
             <span className="font-display text-[12px] leading-tight sm:text-lg font-extrabold text-white">P2P DIRECT</span>
             <p className="mt-1.5 text-[9px] leading-snug sm:text-xs sm:leading-relaxed text-slate-200">

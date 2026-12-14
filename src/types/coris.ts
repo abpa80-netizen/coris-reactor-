@@ -264,6 +264,9 @@ export interface Intermediary {
   /** Distingue explicitement une déclaration de démonstration d'une vérification officielle */
   legalAuthorizationSource?: LegalAuthorizationSource;
   hasLegalAuthReference?: boolean;
+  commissionType?: string;
+  commissionValue?: number | null;
+  commissionCurrency?: string;
   roleScopeDescription: string;
   languages: string[];
   completedCoordinations: number;

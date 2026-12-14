@@ -168,7 +168,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           onClick={() => onExploreWithMode('p2p_direct')}
           className="group flex h-full min-h-[190px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[150px]"
         >
-          <div className="relative h-[100px] w-full shrink-0 overflow-hidden sm:h-[132px]">
+          <div className="relative h-[130px] w-full shrink-0 overflow-hidden sm:h-[160px]">
             <img src={CARD_P2P_DIRECT_IMAGE} alt="Illustration professionnelle d’un échange entre membres" className="h-full w-full object-cover object-center brightness-110 saturate-125 transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#08182B]/35" />
           </div>
@@ -189,7 +189,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           onClick={() => onExploreWithMode('escrow_optional')}
           className="group flex h-full min-h-[190px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80 sm:min-h-[150px]"
         >
-          <div className="relative h-[100px] w-full shrink-0 overflow-hidden sm:h-[132px]">
+          <div className="relative h-[130px] w-full shrink-0 overflow-hidden sm:h-[160px]">
             <img src={CARD_ESCROW_OPTIONAL_IMAGE} alt="Illustration professionnelle de coordination d’échange" className="h-full w-full object-cover object-center brightness-110 saturate-125 transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#15182A]/35" />
           </div>

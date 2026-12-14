@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ShieldCheck,
-  ShieldAlert,
   MapPin,
   CheckCircle2,
   PauseCircle,
@@ -9,7 +8,6 @@ import {
 import { Card } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SUPPORTED_COUNTRIES } from '../data/demoData';
-import { evaluateIntermediaryForEscrow } from '../utils/transactionRules';
 import type { Intermediary } from '../types/coris';
 
 interface IntermediariesPageProps {
@@ -24,7 +22,6 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
   error = '',
 }) => {
   const [countryFilter, setCountryFilter] = useState('Tous les pays');
-  const [custodyOnly, setCustodyOnly] = useState(false);
 
   const filtered = useMemo(() => {
     return intermediaries.filter((item) => {
@@ -35,15 +32,9 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       ) {
         return false;
       }
-      if (
-        custodyOnly &&
-        !evaluateIntermediaryForEscrow(item, item.country).eligible
-      ) {
-        return false;
-      }
       return true;
     });
-  }, [intermediaries, countryFilter, custodyOnly]);
+  }, [intermediaries, countryFilter]);
 
   return (
     <div className="space-y-6">
@@ -124,13 +115,6 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filtered.map((item) => {
-            const eligibility = evaluateIntermediaryForEscrow(
-              item,
-              item.country
-            );
-            const isLegallyAuthorized =
-              eligibility.declaredAuthorized && eligibility.sourceVerified;
-
             return (
               <Card key={item.id}>
                 <div className="space-y-3.5">
@@ -161,28 +145,16 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {isLegallyAuthorized ? (
-                      <StatusBadge
-                        tone="gold"
-                        label="Habilité légalement (justificatif officiel vérifié)"
-                      />
+                    {item.active ? (
+                      <StatusBadge tone="gold" label="Représentant désigné par le projet REACTOR" />
                     ) : (
-                      <StatusBadge
-                        tone="warning"
-                        label="Coordination uniquement — Habilitation légale non vérifiée"
-                      />
+                      <StatusBadge tone="warning" label="Désignation en attente" />
                     )}
                   </div>
 
                   <p className="text-xs text-slate-300 leading-relaxed">
                     {item.roleScopeDescription || 'Modérateur de coordination CORIS REACTOR.'}
                   </p>
-
-                  {isLegallyAuthorized && item.legalAuthReference && (
-                    <div className="p-2.5 rounded-xl bg-[#060E1F] border border-[#D4AF37]/30 text-xs font-mono text-[#F2D785]">
-                      Réf. habilitation : {item.legalAuthReference}
-                    </div>
-                  )}
 
                   <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
                     <div>

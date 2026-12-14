@@ -373,15 +373,15 @@ export const DEMO_OFFERS: Offer[] = [
     authorVerified: false,
     authorCompletedCount: 1,
     assetType: 'Devise externe',
-    assetLabel: '10 DILAN IM MIRROR',
+    assetLabel: '10 DILAN MIRROR',
     available: {
       category: 'Partner',
       assetType: 'Devise externe',
       amount: 10,
-      unit: 'unités',
-      displayLabel: 'DILAN IM MIRROR',
+      unit: 'DM',
+      displayLabel: 'DILAN MIRROR (DM)',
       partnerId: 'partner-dilan-im-mirror',
-      confirmedSymbol: null,
+      confirmedSymbol: 'DM',
     },
     wantedOptions: [
       {
@@ -417,7 +417,7 @@ export const DEMO_OFFERS: Offer[] = [
     paymentMethods: ['Transfert interne MLC', 'USDT TRC20', 'USDC BEP20'],
     transactionMode: 'p2p_direct',
     terms:
-      'Échange direct entre membres pour 10 unités DILAN IM MIRROR contre l’une des 3 options proposées.',
+      'Échange direct entre membres pour 10 unités DILAN MIRROR contre l’une des 3 options proposées.',
     contactDisplay: PROTECTED_OFFER_CONTACT_DISPLAY,
     status: 'active',
     createdAt: '2026-12-07 11:20',
@@ -900,7 +900,7 @@ export const DEMO_EXCHANGE_REQUESTS: ExchangeRequest[] = [
     selectedOptionAmount: 10,
     selectedOptionUnit: 'MLC',
     proposedPaymentMethod: 'Transfert interne MLC',
-    message: 'Bonjour Amadou, je propose d’échanger 10 MLC contre vos 10 unités DILAN IM MIRROR en P2P direct.',
+    message: 'Bonjour Amadou, je propose d’échanger 10 MLC contre vos 10 unités DILAN MIRROR en P2P direct.',
     status: 'pending',
     createdAt: '2026-12-07 14:15',
     updatedAt: '2026-12-07 14:15',

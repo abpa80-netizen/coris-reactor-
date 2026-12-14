@@ -787,19 +787,19 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           )}
 
           {selectedMode === 'escrow_optional' && (
-            <section className="rounded-2xl border-2 border-[#D4AF37]/65 bg-gradient-to-br from-[#182B4B] via-[#10213F] to-[#071124] p-4 sm:p-6 shadow-xl shadow-black/30 space-y-4">
-              <button type="button" onClick={() => setIntermediaryDirectoryOpen((open) => !open)} aria-expanded={intermediaryDirectoryOpen} className="w-full flex items-center gap-4 text-left group">
-                <span className="flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/45 shrink-0"><ShieldCheck className="w-8 h-8 text-[#F2D785]" aria-hidden="true" /></span>
+            <section className="rounded-xl border border-[#D4AF37]/55 bg-gradient-to-br from-[#182B4B] via-[#10213F] to-[#071124] p-3 sm:p-4 shadow-lg shadow-black/20 space-y-2.5">
+              <button type="button" onClick={() => setIntermediaryDirectoryOpen((open) => !open)} aria-expanded={intermediaryDirectoryOpen} className="w-full flex items-center gap-3 text-left group">
+                <span className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/45 shrink-0"><ShieldCheck className="w-6 h-6 text-[#F2D785]" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#F2D785]">Étape préalable · Séquestre facultatif</span>
-                  <span className="block font-display text-lg sm:text-xl font-bold text-white mt-1">Choisir un intermédiaire</span>
-                  <span className="block text-xs sm:text-sm text-slate-300 mt-1">Consultez l’annuaire des représentants locaux, leurs pays, statuts et commissions avant de remplir votre annonce.</span>
+                  <span className="block font-display text-base sm:text-lg font-bold text-white mt-0.5">Choisir un intermédiaire</span>
+                  <span className="block text-[11px] sm:text-xs text-slate-300 mt-0.5">Consultez l’annuaire des représentants locaux, leurs pays, statuts et commissions avant de remplir votre annonce.</span>
                 </span>
-                <span className="shrink-0 rounded-xl bg-[#D4AF37] px-3 py-2 text-xs sm:text-sm font-bold text-[#071124] group-hover:bg-[#F2D785]">{intermediaryDirectoryOpen ? 'Fermer' : 'Voir l’annuaire'}</span>
+                <span className="shrink-0 rounded-lg bg-[#D4AF37] px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#071124] group-hover:bg-[#F2D785]">{intermediaryDirectoryOpen ? 'Fermer' : 'Voir l’annuaire'}</span>
               </button>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-full bg-white/10 px-3 py-1.5 text-slate-200">{publicIntermediaries.length} profil(s) enregistré(s)</span>
-                {selectedIntermediaryId && <span className="rounded-full bg-[#2DD4BF]/15 border border-[#2DD4BF]/40 px-3 py-1.5 text-[#5EEAD4]">Intermédiaire choisi : {publicIntermediaries.find((item) => item.id === selectedIntermediaryId)?.fullName || 'Sélection'}</span>}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-slate-200">{publicIntermediaries.length} profil(s) enregistré(s)</span>
+                {selectedIntermediaryId && <span className="rounded-full bg-[#2DD4BF]/15 border border-[#2DD4BF]/40 px-2.5 py-1 text-[#5EEAD4]">Intermédiaire choisi : {publicIntermediaries.find((item) => item.id === selectedIntermediaryId)?.fullName || 'Sélection'}</span>}
               </div>
               {intermediaryDirectoryOpen && <div className="border-t border-[#D4AF37]/25 pt-4 space-y-3">
                 <p className="text-xs sm:text-sm text-slate-300">Choisissez un intermédiaire correspondant au pays de votre annonce. Les profils non disponibles restent visibles, mais ne peuvent pas être sélectionnés.</p>

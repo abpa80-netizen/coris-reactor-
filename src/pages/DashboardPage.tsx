@@ -37,7 +37,7 @@ const heroSlides = [
     description: 'La plateforme dédiée aux échanges de crédits internes des start-up.',
     detail: 'Explorez les offres disponibles et entrez en relation avec les membres de vos communautés.',
     image: HERO_HANDSHAKE_IMAGE,
-    accent: 'from-[#07152d]/95 via-[#07152d]/75 to-[#07152d]/15',
+    accent: 'from-[#07152d]/78 via-[#07152d]/38 to-transparent',
     icon: Handshake,
     points: ['Réseaux de start-up', 'Offres entre membres', 'Contact direct'],
   },
@@ -46,8 +46,8 @@ const heroSlides = [
     title: 'Des opportunités, en toute simplicité.',
     description: 'Consultez les offres et échangez directement avec leurs annonceurs.',
     detail: 'Les participants conviennent ensemble des modalités et réalisent leurs transferts en dehors de CORIS.',
-    image: getOfferImage('Devise externe'),
-    accent: 'from-[#061a2c]/95 via-[#06243b]/75 to-[#06243b]/15',
+    image: CARD_P2P_DIRECT_IMAGE,
+    accent: 'from-[#061a2c]/78 via-[#06243b]/38 to-transparent',
     icon: ArrowLeftRight,
     points: ['Offres consultables', 'Échanges entre membres', 'Modalités convenues ensemble'],
   },
@@ -56,8 +56,8 @@ const heroSlides = [
     title: 'Une option d’accompagnement pour certains échanges.',
     description: 'Consultez les représentants disponibles et les conditions proposées.',
     detail: 'Le recours à un intermédiaire reste facultatif et dépend de l’accord des participants.',
-    image: getOfferImage('MLC'),
-    accent: 'from-[#17172a]/95 via-[#25203a]/75 to-[#25203a]/15',
+    image: CARD_ESCROW_OPTIONAL_IMAGE,
+    accent: 'from-[#17172a]/78 via-[#25203a]/38 to-transparent',
     icon: ShieldCheck,
     points: ['Choix facultatif', 'Intermédiaire désigné', 'Accord préalable des parties'],
   },
@@ -100,7 +100,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <img
               src={item.image}
               alt=""
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover object-center brightness-110 saturate-125"
               referrerPolicy="no-referrer"
             />
             <div className={`absolute inset-0 bg-gradient-to-r ${item.accent}`} />
@@ -162,17 +162,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       </section>
 
       {/* Accès principaux : deux cartes rectangulaires, image et texte côte à côte */}
-      <section aria-label="Choisir un mode d’échange" className="grid grid-cols-2 gap-2.5 sm:gap-4">
+      <section aria-label="Choisir un mode d’échange" className="grid w-full grid-cols-2 items-stretch gap-2 sm:gap-3 md:gap-4">
         <button
           type="button"
           onClick={() => onExploreWithMode('p2p_direct')}
-          className="group flex min-h-[132px] min-w-0 overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[176px]"
+          className="group flex h-full min-h-[116px] min-w-0 flex-row overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[150px]"
         >
-          <div className="relative w-[40%] shrink-0 overflow-hidden sm:w-[42%]">
-            <img src={getOfferImage('Devise externe')} alt="Illustration professionnelle d’un échange entre membres" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[176px]" referrerPolicy="no-referrer" />
+          <div className="relative w-[38%] min-w-[76px] shrink-0 overflow-hidden sm:w-[40%] sm:min-w-[112px]">
+            <img src={CARD_P2P_DIRECT_IMAGE} alt="Illustration professionnelle d’un échange entre membres" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[150px]" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#08182B]/35" />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-4">
+          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-3">
             <span className="mb-1.5 inline-flex w-fit rounded-full border border-[#5EEAD4]/40 bg-[#062C38]/65 px-2 py-1 text-[8px] sm:text-[10px] font-bold tracking-[0.1em] text-[#8AF3E5]">MODE 01</span>
             <span className="font-display text-[12px] leading-tight sm:text-lg font-extrabold text-white">P2P DIRECT</span>
             <p className="mt-1.5 text-[9px] leading-snug sm:text-xs sm:leading-relaxed text-slate-200">
@@ -187,13 +187,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onExploreWithMode('escrow_optional')}
-          className="group flex min-h-[132px] min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80 sm:min-h-[176px]"
+          className="group flex h-full min-h-[116px] min-w-0 flex-row overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80 sm:min-h-[150px]"
         >
-          <div className="relative w-[40%] shrink-0 overflow-hidden sm:w-[42%]">
-            <img src={getOfferImage('MLC')} alt="Illustration professionnelle de coordination d’échange" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[176px]" referrerPolicy="no-referrer" />
+          <div className="relative w-[38%] min-w-[76px] shrink-0 overflow-hidden sm:w-[40%] sm:min-w-[112px]">
+            <img src={CARD_ESCROW_OPTIONAL_IMAGE} alt="Illustration professionnelle de coordination d’échange" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[150px]" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#15182A]/35" />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-4">
+          <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-3">
             <span className="mb-1.5 inline-flex w-fit rounded-full border border-[#F2D785]/45 bg-[#342713]/75 px-2 py-1 text-[8px] sm:text-[10px] font-bold tracking-[0.1em] text-[#F5DE9A]">MODE 02</span>
             <span className="font-display text-[11px] leading-tight sm:text-lg font-extrabold text-white">SÉQUESTRE</span>
             <p className="mt-1.5 text-[9px] leading-snug sm:text-xs sm:leading-relaxed text-slate-200">

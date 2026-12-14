@@ -239,6 +239,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
     ),
     [publicIntermediaries, country]
   );
+  const selectedIntermediaryIsEligible = availableEscrowIntermediaries.some((item) => item.id === selectedIntermediaryId);
   const [submittedOffer, setSubmittedOffer] = useState<Offer | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -473,7 +474,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
       return;
     }
 
-    if (selectedMode === 'escrow_optional' && !selectedIntermediaryId) {
+    if (selectedMode === 'escrow_optional' && !selectedIntermediaryIsEligible) {
       setErrorMsg('Choisissez un intermédiaire légalement habilité parmi les profils disponibles dans votre pays.');
       return;
     }
@@ -1191,7 +1192,7 @@ export const PublishOfferPage: React.FC<PublishOfferPageProps> = ({
           </Card>
 
           <div className="lg:hidden">
-            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={isSubmitting || (selectedMode === 'escrow_optional' && (!selectedIntermediaryId || availableEscrowIntermediaries.length === 0))}>
+            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={isSubmitting || (selectedMode === 'escrow_optional' && (!selectedIntermediaryIsEligible || availableEscrowIntermediaries.length === 0))}>
               {isSubmitting ? 'ENREGISTREMENT…' : 'PUBLIER MON ANNONCE'}
             </Button>
           </div>

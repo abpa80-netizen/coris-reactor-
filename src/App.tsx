@@ -19,7 +19,7 @@ import { usePushNotifications } from './hooks/usePushNotifications';
 import { cleanupPushOnLogout } from './utils/pushNotifications';
 import { supabase } from './lib/supabase';
 import { formatNumber, PROTECTED_OFFER_CONTACT_DISPLAY } from './data/demoData';
-import { PARTNERS_CATALOG } from './data/partnersCatalog';
+import { PARTNERS_CATALOG, getConfirmedPartnerSymbol } from './data/partnersCatalog';
 import { useTranslation } from './i18n/useTranslation';
 import {
   createCoalescedAsyncRunner,

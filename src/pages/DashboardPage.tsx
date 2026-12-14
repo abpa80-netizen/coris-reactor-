@@ -169,7 +169,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           className="group flex h-full min-h-[116px] min-w-0 flex-row overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80 sm:min-h-[150px]"
         >
           <div className="relative w-[38%] min-w-[76px] shrink-0 overflow-hidden sm:w-[40%] sm:min-w-[112px]">
-            <img src={CARD_P2P_DIRECT_IMAGE} alt="Illustration professionnelle d’un échange entre membres" className="h-full min-h-[132px] w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:min-h-[150px]" referrerPolicy="no-referrer" />
+            <img src={CARD_P2P_DIRECT_IMAGE} alt="Illustration professionnelle d’un échange entre membres" className="h-full min-h-[116px] w-full object-cover object-center brightness-110 saturate-125 transition-transform duration-500 group-hover:scale-105 sm:min-h-[150px]" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#08182B]/35" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col justify-center p-2 sm:p-3">

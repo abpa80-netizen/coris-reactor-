@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   ShieldCheck,
@@ -9,8 +9,8 @@ import {
   MapPin,
   Star,
   ChevronRight,
+  CircleCheck,
 } from 'lucide-react';
-import { CorisLogo } from '../components/brand/CorisLogo';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { formatNumber } from '../data/demoData';
 import {
@@ -30,6 +30,39 @@ interface DashboardPageProps {
   onSelectOffer: (offerId: string) => void;
 }
 
+const heroSlides = [
+  {
+    eyebrow: 'CORIS REACTOR',
+    title: 'Connecter les membres. Faciliter les échanges.',
+    description: 'La plateforme dédiée aux échanges de crédits internes des start-up.',
+    detail: 'Explorez les offres disponibles et entrez en relation avec les membres de vos communautés.',
+    image: HERO_HANDSHAKE_IMAGE,
+    accent: 'from-[#07152d]/95 via-[#07152d]/75 to-[#07152d]/15',
+    icon: Handshake,
+    points: ['Réseaux de start-up', 'Offres entre membres', 'Contact direct'],
+  },
+  {
+    eyebrow: 'P2P DIRECT',
+    title: 'Des opportunités, en toute simplicité.',
+    description: 'Consultez les offres et échangez directement avec leurs annonceurs.',
+    detail: 'Les participants conviennent ensemble des modalités et réalisent leurs transferts en dehors de CORIS.',
+    image: CARD_P2P_DIRECT_IMAGE,
+    accent: 'from-[#061a2c]/95 via-[#06243b]/75 to-[#06243b]/15',
+    icon: ArrowLeftRight,
+    points: ['Offres consultables', 'Échanges entre membres', 'Modalités convenues ensemble'],
+  },
+  {
+    eyebrow: 'SÉQUESTRE FACULTATIF',
+    title: 'Une option d’accompagnement pour certains échanges.',
+    description: 'Consultez les représentants disponibles et les conditions proposées.',
+    detail: 'Le recours à un intermédiaire reste facultatif et dépend de l’accord des participants.',
+    image: CARD_ESCROW_OPTIONAL_IMAGE,
+    accent: 'from-[#17172a]/95 via-[#25203a]/75 to-[#25203a]/15',
+    icon: ShieldCheck,
+    points: ['Choix facultatif', 'Intermédiaire désigné', 'Accord préalable des parties'],
+  },
+];
+
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   offers,
   favoriteOfferIds,
@@ -39,256 +72,218 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onSelectOffer,
 }) => {
   const activeOffers = offers.filter((o) => o.status === 'active').slice(0, 3);
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveSlide((current) => (current + 1) % heroSlides.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const slide = heroSlides[activeSlide];
+  const SlideIcon = slide.icon;
 
   return (
-    <div className="space-y-5 sm:space-y-7">
-      {/* ZONE 2 — BANNIÈRE PRINCIPALE HORIZONTALE ET COMPACTE */}
-      <section className="relative overflow-hidden rounded-[24px] border border-[#D4AF37]/25 bg-gradient-to-br from-[#10264A] via-[#0B1C3D] to-[#071126] shadow-2xl shadow-black/30">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-[#2DD4BF]/15 blur-2xl"
-        />
+    <div className="space-y-4 sm:space-y-6">
+      {/* Présentation principale : carrousel automatique */}
+      <section
+        aria-label="Présentation de CORIS REACTOR"
+        className="relative isolate min-h-[310px] sm:min-h-[350px] overflow-hidden rounded-[24px] border border-white/10 bg-[#0B1C36] shadow-[0_18px_55px_rgba(0,0,0,0.28)]"
+      >
+        {heroSlides.map((item, index) => (
+          <div
+            key={item.eyebrow}
+            aria-hidden={index !== activeSlide}
+            className={`absolute inset-0 transition-opacity duration-700 ${index === activeSlide ? 'opacity-100' : 'opacity-0'}`}
+          >
+            <img
+              src={item.image}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+            <div className={`absolute inset-0 bg-gradient-to-r ${item.accent}`} />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#061326]/65 via-transparent to-[#061326]/10" />
+          </div>
+        ))}
 
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          {/* Left copy + Logo + 3 advantages */}
-          <div className="col-span-1 lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-center gap-5 sm:gap-6 z-10">
-            <div className="space-y-4 sm:space-y-5">
-              <CorisLogo variant="compact" size="sm" />
+        <div className="relative z-10 flex min-h-[310px] sm:min-h-[350px] flex-col justify-between p-5 sm:p-8 lg:p-10">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-[#68E7D7] backdrop-blur-sm">
+              <SlideIcon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#F0D78D]">
+              {slide.eyebrow}
+            </span>
+          </div>
 
-              <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.15em] text-[#E6C776] leading-relaxed max-w-xl">
-                La plateforme dédiée aux échanges de crédits internes des start-up
-              </p>
-
-              <h1 className="max-w-3xl font-display text-[26px] sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.12] text-balance">
-                Connecter les membres. <span className="text-[#5EEAD4]">Faciliter les échanges.</span>
-              </h1>
-              <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-slate-200">
-                CORIS REACTOR facilite la mise en relation des membres des écosystèmes de start-up et favorise les opportunités d’échange de crédits internes au sein de leurs communautés.
-              </p>
-              <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
-                Explorez les offres disponibles, identifiez des opportunités et entrez directement en contact avec les membres pour organiser vos échanges dans un cadre simple et structuré.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-3 items-center gap-2 sm:gap-4 pt-4 sm:pt-5 border-t border-white/10">
-              <div className="flex items-start sm:items-center gap-1 sm:gap-2 shrink-0">
-                <Handshake className="w-3 h-3 sm:w-4 sm:h-4 text-[#E6C776] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span className="text-[10px] sm:text-xs font-medium text-slate-100 leading-snug">Échanges directs</span>
-              </div>
-              <div className="flex items-start sm:items-center gap-1 sm:gap-2 min-w-0">
-                <Globe className="w-3 h-3 sm:w-4 sm:h-4 text-[#5EEAD4] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span className="text-[10px] sm:text-xs font-medium text-slate-100 leading-snug">Réseau de membres</span>
-              </div>
-              <div className="flex items-start sm:items-center gap-1 sm:gap-2 min-w-0">
-                <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4 text-[#5EEAD4] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span className="text-[10px] sm:text-xs font-medium text-slate-100 leading-snug">Cadre structuré</span>
-              </div>
+          <div key={activeSlide} className="max-w-[700px] animate-[coris-slide-in_.55s_ease-out]">
+            <p className="mb-2 text-xs sm:text-sm font-semibold tracking-wide text-[#72E9DC]">
+              {activeSlide === 0 ? 'Connecter. Échanger. Développer.' : 'CORIS REACTOR · Échanges de crédits internes'}
+            </p>
+            <h1 className="max-w-[640px] text-[27px] sm:text-4xl lg:text-[44px] font-bold leading-[1.12] tracking-tight text-white text-balance">
+              {slide.title}
+            </h1>
+            <p className="mt-3 max-w-[590px] text-sm sm:text-base font-semibold leading-relaxed text-white/95">
+              {slide.description}
+            </p>
+            <p className="mt-2 max-w-[590px] text-xs sm:text-sm leading-relaxed text-slate-200">
+              {slide.detail}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {slide.points.map((point) => (
+                <span key={point} className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#061326]/45 px-2.5 py-1.5 text-[10px] sm:text-xs font-medium text-white/95 backdrop-blur-sm">
+                  <CircleCheck className="h-3.5 w-3.5 text-[#69E5D5]" aria-hidden="true" />
+                  {point}
+                </span>
+              ))}
             </div>
           </div>
 
-          {/* Right African handshake illustration (horizontal even on smartphone) */}
-          <div className="col-span-1 lg:col-span-5 relative min-h-[180px] sm:min-h-[230px] lg:min-h-[440px] overflow-hidden border-t border-white/10 lg:border-t-0 lg:border-l lg:border-white/10">
-            <img
-              src={HERO_HANDSHAKE_IMAGE}
-              alt="Deux professionnels africains se serrant la main"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-center"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#071126]/60 via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B1C3D] lg:via-[#0B1C3D]/20 lg:to-transparent"
-            />
+          <div className="flex items-center justify-between pt-3">
+            <div className="flex items-center gap-2" aria-label={`Diapositive ${activeSlide + 1} sur ${heroSlides.length}`}>
+              {heroSlides.map((item, index) => (
+                <button
+                  key={item.eyebrow}
+                  type="button"
+                  onClick={() => setActiveSlide(index)}
+                  aria-label={`Afficher la présentation ${index + 1}`}
+                  aria-pressed={activeSlide === index}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${activeSlide === index ? 'w-8 bg-[#5EEAD4]' : 'w-2.5 bg-white/45 hover:bg-white/80'}`}
+                />
+              ))}
+            </div>
+            <span className="text-[10px] sm:text-xs font-medium tracking-wide text-white/75">
+              {String(activeSlide + 1).padStart(2, '0')} / 03
+            </span>
           </div>
         </div>
       </section>
 
-      <PWAInstallButton variant="card" />
-
-      {/* ZONE 3 — DEUX GRANDES CARTES PRINCIPALES CÔTE À CÔTE */}
-      <section
-        aria-label="Modes de transaction principaux"
-        className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 items-stretch"
-      >
-        {/* CARTE 1 : P2P DIRECT */}
+      {/* Accès principaux : deux modes clairement différenciés */}
+      <section aria-label="Choisir un mode d’échange" className="grid grid-cols-2 gap-3 sm:gap-5">
         <button
           type="button"
           onClick={() => onExploreWithMode('p2p_direct')}
-          className="group text-left bg-gradient-to-br from-[#10264A] to-[#081327] border border-white/10 hover:border-[#2DD4BF]/60 rounded-2xl p-3 sm:p-5 shadow-lg shadow-black/20 flex flex-col justify-between gap-2 sm:gap-4 transition-all duration-200 cursor-pointer"
+          className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#2DD4BF]/35 bg-gradient-to-br from-[#10334A] to-[#08182B] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5EEAD4]/80"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-display text-sm sm:text-lg font-bold tracking-wide text-[#F2D785]">
+          <div className="relative h-[105px] sm:h-[165px] overflow-hidden">
+            <img src={CARD_P2P_DIRECT_IMAGE} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#061526]/90 via-[#061526]/15 to-transparent" />
+            <span className="absolute left-3 top-3 rounded-full border border-[#5EEAD4]/40 bg-[#062C38]/85 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold tracking-[0.12em] text-[#8AF3E5]">
+              MODE 01
+            </span>
+            <span className="absolute bottom-3 left-3 right-2 font-display text-sm sm:text-xl font-extrabold tracking-wide text-white">
               P2P DIRECT
             </span>
-            <ArrowLeftRight className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#2DD4BF] shrink-0" aria-hidden="true" />
           </div>
-
-          <div className="relative h-[76px] sm:h-[190px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
-            <img
-              src={CARD_P2P_DIRECT_IMAGE}
-              alt="Membres échangeant directement dans un cadre de mise en relation"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-[11px] sm:text-sm text-slate-200 leading-snug sm:leading-relaxed line-clamp-2">
-              Entrez en relation avec les membres et convenez directement des modalités de votre échange.
+          <div className="p-3 sm:p-4">
+            <p className="min-h-[42px] text-[11px] sm:text-sm leading-relaxed text-slate-200">
+              Contactez directement les membres et convenez des modalités de votre échange.
             </p>
-            <div className="text-[11px] sm:text-sm font-semibold text-[#5EEAD4]">
-              Explorer les offres <span aria-hidden="true">→</span>
-            </div>
+            <span className="mt-2 inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-[#67E9D8]">
+              Explorer les offres <ChevronRight className="h-3.5 w-3.5" />
+            </span>
           </div>
         </button>
 
-        {/* CARTE 2 : SÉQUESTRE FACULTATIF */}
         <button
           type="button"
           onClick={() => onExploreWithMode('escrow_optional')}
-          className="group text-left bg-gradient-to-br from-[#10264A] to-[#081327] border border-[#D4AF37]/30 hover:border-[#D4AF37]/70 rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/20 flex flex-col justify-between gap-3 sm:gap-4 transition-all duration-200 cursor-pointer"
+          className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-display text-sm sm:text-lg font-bold tracking-wide text-[#F2D785]">
+          <div className="relative h-[105px] sm:h-[165px] overflow-hidden">
+            <img src={CARD_ESCROW_OPTIONAL_IMAGE} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#171321]/90 via-[#171321]/15 to-transparent" />
+            <span className="absolute left-3 top-3 rounded-full border border-[#F2D785]/45 bg-[#342713]/85 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold tracking-[0.12em] text-[#F5DE9A]">
+              MODE 02
+            </span>
+            <span className="absolute bottom-3 left-3 right-2 font-display text-sm sm:text-xl font-extrabold tracking-wide text-white">
               SÉQUESTRE FACULTATIF
             </span>
-            <ShieldCheck className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#D4AF37] shrink-0" aria-hidden="true" />
           </div>
-
-          <div className="relative h-[82px] sm:h-[155px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#060E1F]">
-            <img
-              src={CARD_ESCROW_OPTIONAL_IMAGE}
-              alt="Accompagnement d’un échange par un intermédiaire habilité"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Une option recommandée pour les échanges portant sur des montants importants, sous réserve de la disponibilité d’un intermédiaire habilité.
+          <div className="p-3 sm:p-4">
+            <p className="min-h-[42px] text-[11px] sm:text-sm leading-relaxed text-slate-200">
+              Consultez les représentants disponibles et choisissez cette option d’un commun accord.
             </p>
-            <div className="text-xs sm:text-sm font-semibold text-[#F2D785]">
-              Découvrir le fonctionnement du séquestre <span aria-hidden="true">→</span>
-            </div>
+            <span className="mt-2 inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-[#F2D785]">
+              Voir les conditions <ChevronRight className="h-3.5 w-3.5" />
+            </span>
           </div>
         </button>
       </section>
 
-      {/* ZONE 4 — TRANSACTIONS & OFFRES POPULAIRES (3 CARTES COMPACTES CÔTE À CÔTE) */}
+      <PWAInstallButton variant="card" />
+
+      {/* Offres récemment publiées */}
       <section aria-labelledby="popular-offers-heading" className="space-y-2.5 sm:space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Star className="w-4 h-4 text-[#F2D785] fill-[#F2D785] shrink-0" aria-hidden="true" />
-            <h2
-              id="popular-offers-heading"
-              className="font-display text-sm sm:text-lg font-bold text-white"
-            >
+            <h2 id="popular-offers-heading" className="font-display text-sm sm:text-lg font-bold text-white">
               Offres récemment publiées
             </h2>
           </div>
-
           <button
             type="button"
             onClick={() => onNavigate('marketplace')}
             className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-[#0D1E3A] border border-white/15 hover:border-[#2DD4BF]/60 text-[11px] sm:text-xs font-medium text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
           >
-            <span>Voir tout</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <span>Voir tout</span><ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          {activeOffers.map((offer) => {
-            const isFav = favoriteOfferIds.includes(offer.id);
-            const availUnit = offer.available.network
-              ? `${offer.available.unit} ${offer.available.network}`
-              : offer.available.unit;
-            const firstOpt = offer.wantedOptions[0];
-            const firstOptUnit = firstOpt
-              ? firstOpt.network
-                ? `${firstOpt.unit} ${firstOpt.network}`
-                : firstOpt.unit
-              : '';
-            const extraCount = Math.max(0, offer.wantedOptions.length - 1);
-
-            return (
-              <article
-                key={offer.id}
-                className="bg-gradient-to-b from-[#0D1E3C] to-[#081327] border border-white/15 hover:border-[#2DD4BF]/55 rounded-xl sm:rounded-2xl overflow-hidden shadow-md shadow-black/25 flex flex-col justify-between transition-all duration-150"
-              >
-                <div className="relative h-[68px] sm:h-[130px] w-full overflow-hidden bg-[#060E1F]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectOffer(offer.id);
-                      onNavigate('marketplace');
-                    }}
-                    className="block w-full h-full cursor-pointer"
-                    aria-label={`Consulter ${offer.assetLabel} - ${offer.country}`}
-                  >
-                    <img
-                      src={getOfferImage(offer.assetType)}
-                      alt={offer.assetLabel}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-
-                  <span className="pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#060E1F]/85 text-[9.5px] sm:text-[11px] font-semibold text-white">
-                    {offer.transactionMode === 'escrow_optional' ? 'Séquestre' : 'P2P'}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => onToggleFavorite(offer.id)}
-                    aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                    className={`absolute top-1.5 right-1.5 w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
-                      isFav
-                        ? 'bg-[#D4AF37] border-[#F2D785] text-[#061022]'
-                        : 'bg-[#060E1F]/80 border-white/25 text-white hover:border-[#2DD4BF]'
-                    }`}
-                  >
-                    <Heart className={`w-3 h-3 sm:w-4 sm:h-4 ${isFav ? 'fill-current' : ''}`} />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectOffer(offer.id);
-                    onNavigate('marketplace');
-                  }}
-                  className="p-2 sm:p-3.5 text-left space-y-0.5 sm:space-y-1.5 flex-1 flex flex-col justify-between cursor-pointer"
-                >
-                  <div>
-                    <div className="font-display text-[11px] sm:text-base font-bold text-white truncate tabular-nums">
-                      {formatNumber(offer.available.amount)} {availUnit}
-                    </div>
-                    <div className="flex items-center gap-1 text-[9.5px] sm:text-xs text-slate-300 truncate">
-                      <MapPin className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#2DD4BF] shrink-0" aria-hidden="true" />
-                      <span className="truncate">{offer.country}</span>
-                    </div>
+        {activeOffers.length > 0 ? (
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            {activeOffers.map((offer) => {
+              const isFav = favoriteOfferIds.includes(offer.id);
+              const availUnit = offer.available.network ? `${offer.available.unit} ${offer.available.network}` : offer.available.unit;
+              const firstOpt = offer.wantedOptions[0];
+              const firstOptUnit = firstOpt ? (firstOpt.network ? `${firstOpt.unit} ${firstOpt.network}` : firstOpt.unit) : '';
+              const extraCount = Math.max(0, offer.wantedOptions.length - 1);
+              return (
+                <article key={offer.id} className="flex flex-col overflow-hidden rounded-xl sm:rounded-2xl border border-white/15 bg-gradient-to-b from-[#0D1E3C] to-[#081327] shadow-md shadow-black/25">
+                  <div className="relative h-[68px] sm:h-[130px] w-full overflow-hidden bg-[#060E1F]">
+                    <button type="button" onClick={() => { onSelectOffer(offer.id); onNavigate('marketplace'); }} className="block h-full w-full cursor-pointer" aria-label={`Consulter ${offer.assetLabel} - ${offer.country}`}>
+                      <img src={getOfferImage(offer.assetType)} alt={offer.assetLabel} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                    </button>
+                    <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-[#060E1F]/85 px-1.5 py-0.5 text-[9.5px] sm:text-[11px] font-semibold text-white">
+                      {offer.transactionMode === 'escrow_optional' ? 'Séquestre' : 'P2P'}
+                    </span>
+                    <button type="button" onClick={() => onToggleFavorite(offer.id)} aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'} className={`absolute top-1.5 right-1.5 flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${isFav ? 'bg-[#D4AF37] border-[#F2D785] text-[#061022]' : 'bg-[#060E1F]/80 border-white/25 text-white hover:border-[#2DD4BF]'}`}>
+                      <Heart className={`h-3 w-3 sm:h-4 sm:w-4 ${isFav ? 'fill-current' : ''}`} />
+                    </button>
                   </div>
-
-                  <div className="pt-1 border-t border-white/10 tabular-nums">
-                    <div className="text-[9px] sm:text-xs text-slate-400 truncate">
-                      {extraCount > 0 ? `${offer.wantedOptions.length} options` : 'En échange'}
+                  <button type="button" onClick={() => { onSelectOffer(offer.id); onNavigate('marketplace'); }} className="flex flex-1 cursor-pointer flex-col justify-between space-y-1 p-2 text-left sm:space-y-1.5 sm:p-3.5">
+                    <div>
+                      <div className="truncate font-display text-[11px] sm:text-base font-bold text-white tabular-nums">{formatNumber(offer.available.amount)} {availUnit}</div>
+                      <div className="flex items-center gap-1 truncate text-[9.5px] sm:text-xs text-slate-300">
+                        <MapPin className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                        <span className="truncate">{offer.country}</span>
+                      </div>
                     </div>
-                    <div className="text-[10.5px] sm:text-sm font-bold text-[#2DD4BF] truncate">
-                      {firstOpt ? `${formatNumber(firstOpt.amount)} ${firstOptUnit}` : '—'}
+                    <div className="border-t border-white/10 pt-1 tabular-nums">
+                      <div className="truncate text-[9px] sm:text-xs text-slate-400">{extraCount > 0 ? `${offer.wantedOptions.length} options` : 'En échange'}</div>
+                      <div className="truncate text-[10.5px] sm:text-sm font-bold text-[#2DD4BF]">{firstOpt ? `${formatNumber(firstOpt.amount)} ${firstOptUnit}` : '—'}</div>
                     </div>
-                  </div>
-                </button>
-              </article>
-            );
-          })}
-        </div>
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center">
+            <p className="text-sm font-semibold text-slate-200">Aucune offre active pour le moment</p>
+            <p className="mt-1 text-xs text-slate-400">Les nouvelles annonces apparaîtront ici.</p>
+          </div>
+        )}
       </section>
 
-      {/* Information sur la conservation des fonds */}
-      <p className="text-[10.5px] text-center text-slate-400 pt-0.5">
-        Les informations affichées proviennent des données disponibles dans CORIS REACTOR. La plateforme ne conserve jamais les fonds externes.
-      </p>
+      <div className="flex items-start justify-center gap-2 border-t border-white/10 pt-3 text-center text-[10px] sm:text-xs leading-relaxed text-slate-400">
+        <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
+        <p>Les échanges sont convenus et réalisés directement entre les participants. CORIS REACTOR ne reçoit ni ne conserve les fonds transférés.</p>
+      </div>
     </div>
   );
 };

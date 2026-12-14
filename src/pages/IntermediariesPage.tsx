@@ -87,15 +87,7 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
             ))}
           </select>
 
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-white bg-[#0B1830] border border-white/15 rounded-xl px-3.5 h-11 sm:h-10 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={custodyOnly}
-              onChange={(e) => setCustodyOnly(e.target.checked)}
-              className="accent-[#2DD4BF]"
-            />
-            <span>Habilitation légale officielle vérifiée uniquement</span>
-          </label>
+
         </div>
 
         <span className="text-xs text-[#5EEAD4] tabular-nums">

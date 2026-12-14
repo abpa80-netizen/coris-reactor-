@@ -187,13 +187,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onExploreWithMode('escrow_optional')}
-          className="group grid h-full min-h-[190px] min-w-0 grid-cols-[38%_minmax(0,1fr)] overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80 sm:min-h-[190px]"
+          className="group flex h-full min-h-[190px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#382D19] to-[#15182A] text-left shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F2D785]/80 sm:min-h-[150px]"
         >
-          <div className="relative h-full min-h-[190px] w-full overflow-hidden">
-            <img src={CARD_ESCROW_OPTIONAL_IMAGE} alt="Illustration professionnelle de coordination d’échange" className="absolute inset-0 h-full min-h-[190px] w-full object-cover object-center transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
+          <div className="relative h-[100px] w-full shrink-0 overflow-hidden sm:h-[132px]">
+            <img src={CARD_ESCROW_OPTIONAL_IMAGE} alt="Illustration professionnelle de coordination d’échange" className="h-full w-full object-cover object-center brightness-110 saturate-125 transition-transform duration-500 group-hover:scale-105" referrerPolicy="no-referrer" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#15182A]/35" />
           </div>
-          <div className="flex min-w-0 flex-col justify-center p-2.5 sm:p-3.5">
+          <div className="flex min-w-0 flex-1 flex-col justify-center p-2.5 sm:p-3">
             <span className="mb-1.5 inline-flex w-fit rounded-full border border-[#F2D785]/45 bg-[#342713]/75 px-2 py-1 text-[8px] sm:text-[10px] font-bold tracking-[0.1em] text-[#F5DE9A]">MODE 02</span>
             <span className="font-display text-[11px] leading-tight sm:text-lg font-extrabold text-white">SÉQUESTRE</span>
             <p className="mt-1.5 text-[9px] leading-snug sm:text-xs sm:leading-relaxed text-slate-200">

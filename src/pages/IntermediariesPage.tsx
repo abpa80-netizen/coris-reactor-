@@ -47,37 +47,36 @@ export const IntermediariesPage: React.FC<IntermediariesPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="space-y-2">
         <h1 className="font-display text-2xl font-bold text-white">
-          Réseau de coordination et séquestre facultatif
+          Représentants nationaux REACTOR
         </h1>
-        <p className="text-sm text-slate-300 mt-1">
-          Consultez les profils des personnes référentes pour la coordination locale. Leur présence dans cet annuaire ne constitue pas une habilitation à recevoir ou conserver des fonds. CORIS REACTOR n’intervient pas dans la détention ni le transfert des fonds.
+        <p className="text-sm text-slate-300 leading-relaxed">
+          Retrouvez les représentants nationaux désignés par le projet REACTOR pour faciliter l’information et la coordination des échanges au sein de la communauté P2P. Consultez leur pays, leur statut et leur périmètre d’intervention avant tout accord.
         </p>
       </div>
 
-      {/* Mandatory Legal Distinction Notice */}
       <Card>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs leading-relaxed">
-          <div className="space-y-1.5">
-            <div className="font-semibold text-[#F2D785] flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Conditions obligatoires du séquestre facultatif</span>
-            </div>
-            <p className="text-slate-300">
-              Le séquestre facultatif nécessite le consentement explicite et distinct du Propriétaire de l’annonce et du Demandeur ainsi qu’un intermédiaire légalement habilité dans le pays concerné. Un simple profil vérifié, une mention de démonstration ou une action d’administration ne constitue jamais une preuve d’habilitation légale.
-            </p>
+        <div className="space-y-3 text-xs sm:text-sm leading-relaxed">
+          <div className="flex items-center gap-2 text-[#F2D785] font-semibold">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>Règles de la communauté P2P REACTOR</span>
           </div>
-
-          <div className="space-y-1.5">
-            <div className="font-semibold text-amber-300 flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>Représentant de coordination sans habilitation légale</span>
-            </div>
-            <p className="text-slate-300">
-              Tant que l’habilitation légale officielle dans le pays n’est pas attestée et que les deux parties n’ont pas consenti, le séquestre reste bloqué en attente. Aucun représentant sans habilitation légale vérifiable ne peut conserver de fonds.
-            </p>
-          </div>
+          <ol className="list-decimal pl-5 space-y-2 text-slate-200">
+            <li>Pour les opérations encadrées par la communauté, référez-vous exclusivement aux représentants nationaux désignés par le projet REACTOR. Vérifiez leur identité et leur statut dans cet annuaire avant tout engagement.</li>
+            <li>Les administrateurs de la communauté ne sont pas responsables des opérations réalisées avec des personnes qui ne sont pas reconnues par le projet.</li>
+            <li>Vérifiez soigneusement l’adresse du portefeuille ou le numéro du bénéficiaire avant de confirmer un transfert.</li>
+            <li>Chaque participant doit conserver les preuves de paiement et les échanges relatifs à la transaction.</li>
+            <li>Tout faux justificatif de paiement est strictement interdit.</li>
+            <li>Lorsque le mécanisme de séquestre est convenu, les fonds sont confiés directement à l’intermédiaire choisi, selon les modalités acceptées par les participants. Leur libération intervient conformément à leur accord. CORIS REACTOR ne reçoit, ne conserve ni ne transfère les fonds.</li>
+            <li>Pour un échange REACTOR contre monnaie fiduciaire, le vendeur, l’acheteur et le représentant chargé de l’opération doivent être établis dans le même pays.</li>
+            <li>Le montant maximal prévu par le règlement communautaire est de 1 000 USD par transaction.</li>
+            <li>Pour toute transaction supérieure à 100 USD, le vendeur et l’acheteur doivent convenir au préalable des conditions de l’opération avant de solliciter le représentant.</li>
+            <li>REACTOR est un projet de start-up en phase de capital-risque. Les participants doivent évaluer les risques et restent responsables de leurs décisions et transactions.</li>
+          </ol>
+          <p className="border-t border-white/10 pt-3 text-slate-400">
+            La désignation d’un représentant par le projet REACTOR atteste de son rôle au sein de la communauté ; elle ne remplace pas les autorisations éventuellement exigées par la législation locale. Les participants doivent vérifier le cadre applicable dans leur pays et formaliser clairement leurs accords.
+          </p>
         </div>
       </Card>
 
